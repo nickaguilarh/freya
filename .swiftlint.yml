@@ -1,0 +1,57 @@
+included:
+  - Sources
+  - Tests
+excluded:
+  - Resources
+
+disabled_rules:
+  - todo
+  - trailing_comma
+  - opening_brace
+  - multiple_closures_with_trailing_closure
+  - nesting
+  - void_function_in_ternary
+  - optional_data_string_conversion
+  - large_tuple
+
+opt_in_rules:
+  - empty_count
+  - closure_spacing
+  - sorted_first_last
+
+line_length:
+  warning: 160
+  error: 280
+  ignores_comments: true
+  ignores_urls: true
+
+type_body_length:
+  warning: 400
+  error: 700
+
+file_length:
+  warning: 500
+  error: 900
+
+function_body_length:
+  warning: 100
+  error: 200
+
+function_parameter_count:
+  warning: 7
+  error: 10
+
+cyclomatic_complexity:
+  warning: 15
+  error: 30
+
+identifier_name:
+  min_length:
+    warning: 1
+  max_length:
+    warning: 50
+  excluded: [id, x, y, r, g, b, a, c, s, i, h, w, t, d, p, n]
+
+type_name:
+  max_length:
+    warning: 50

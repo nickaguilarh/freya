@@ -1,0 +1,51 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  lint:
+    name: Lint
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install SwiftLint
+        run: command -v swiftlint >/dev/null || brew install swiftlint
+      # Errors fail the job; warnings are reported in the log and in the PR.
+      - name: SwiftLint
+        run: swiftlint lint --reporter github-actions-logging
+
+  test:
+    name: Test
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Xcode version
+        run: xcodebuild -version
+      - name: Unit tests
+        run: |
+          mkdir -p build
+          set -o pipefail
+          xcodebuild test \
+            -project Freya.xcodeproj \
+            -scheme Freya \
+            -destination 'platform=macOS' \
+            -derivedDataPath build \
+            | tee build/test.log | tail -n 40
+      - name: Release build compiles
+        run: |
+          xcodebuild build \
+            -project Freya.xcodeproj \
+            -scheme Freya \
+            -configuration Release \
+            -destination 'platform=macOS' \
+            -derivedDataPath build
