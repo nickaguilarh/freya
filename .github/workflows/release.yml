@@ -1,0 +1,68 @@
+name: Release
+
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: write
+  pull-requests: write
+
+jobs:
+  release-please:
+    name: Release PR
+    runs-on: ubuntu-latest
+    outputs:
+      release_created: ${{ steps.release.outputs.release_created }}
+      tag_name: ${{ steps.release.outputs.tag_name }}
+    steps:
+      # Opens (or updates) a release PR from the Conventional Commits on main. Merging it tags
+      # the release and bumps MARKETING_VERSION in the Xcode project.
+      - uses: googleapis/release-please-action@v4
+        id: release
+        with:
+          config-file: release-please-config.json
+          manifest-file: .release-please-manifest.json
+
+  publish:
+    name: Build and publish
+    needs: release-please
+    if: ${{ needs.release-please.outputs.release_created == 'true' }}
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.release-please.outputs.tag_name }}
+
+      - name: Build (Release)
+        run: |
+          xcodebuild build \
+            -project Freya.xcodeproj \
+            -scheme Freya \
+            -configuration Release \
+            -destination 'platform=macOS' \
+            -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO
+
+      # Ad-hoc signature with the hardened runtime and only the microphone entitlement. There is no
+      # Developer ID certificate here, so macOS asks for confirmation the first time it opens
+      # (right-click, Open).
+      - name: Sign and package
+        run: |
+          mkdir -p dist
+          cp -R build/Build/Products/Release/Freya.app dist/Freya.app
+          codesign --force --options runtime --entitlements Resources/Freya.entitlements -s - dist/Freya.app
+          codesign --verify --strict dist/Freya.app
+
+          mkdir dmg
+          cp -R dist/Freya.app dmg/
+          ln -s /Applications dmg/Applications
+          hdiutil create -quiet -volname Freya -srcfolder dmg -ov -format UDZO dist/Freya.dmg
+          ditto -c -k --keepParent dist/Freya.app dist/Freya.zip
+
+      - name: Upload to the GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release upload "${{ needs.release-please.outputs.tag_name }}" \
+            dist/Freya.dmg dist/Freya.zip --clobber
