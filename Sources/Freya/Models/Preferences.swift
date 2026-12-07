@@ -1,0 +1,218 @@
+import Foundation
+
+/// Everything the user can configure, except the API token (see `SecretStore`).
+struct Preferences: Codable, Equatable {
+    var ai = AIConfig()
+    var personalization = Personalization()
+    var features = FeatureFlags()
+    var teleprompter = TeleprompterConfig()
+    /// False until the settings window has been shown once (first launch).
+    var hasOpenedSettings = false
+
+    init() {}
+
+    // Missing keys fall back to defaults, so older saved settings survive new fields.
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        ai = c.value(.ai, AIConfig())
+        personalization = c.value(.personalization, Personalization())
+        features = c.value(.features, FeatureFlags())
+        teleprompter = c.value(.teleprompter, TeleprompterConfig())
+        hasOpenedSettings = c.value(.hasOpenedSettings, false)
+    }
+
+    /// The notch behavior these preferences ask for.
+    var behavior: NotchBehavior {
+        var behavior = NotchBehavior.standard
+        behavior.hoverDebounce = .milliseconds(personalization.hoverDelayMs)
+        behavior.autoCollapseDelay = .seconds(personalization.autoCollapseSeconds)
+        behavior.hoverToExpand = features.hoverToExpand
+        behavior.autoCollapse = features.autoCollapse
+        return behavior
+    }
+}
+
+// MARK: - AI
+
+struct AIConfig: Codable, Equatable {
+    enum Provider: String, Codable, CaseIterable {
+        case openAI
+        case compatible
+    }
+
+    static let openAIBaseURL = "https://api.openai.com/v1"
+
+    var provider: Provider = .openAI
+    /// Used only with `.compatible` (Ollama, LM Studio, OpenRouter, Azure proxies…).
+    var compatibleBaseURL = "http://localhost:11434/v1"
+    var model = "gpt-4o-mini"
+
+    var baseURL: String { provider == .openAI ? Self.openAIBaseURL : compatibleBaseURL }
+
+    init() {}
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        provider = c.value(.provider, Provider.openAI)
+        compatibleBaseURL = c.value(.compatibleBaseURL, "http://localhost:11434/v1")
+        model = c.value(.model, "gpt-4o-mini")
+    }
+}
+
+// MARK: - Personalization
+
+struct Personalization: Codable, Equatable {
+    enum DotColor: String, Codable, CaseIterable { case white, blue, green, purple, orange, pink }
+    enum TextSize: String, Codable, CaseIterable {
+        case small, medium, large
+        var points: CGFloat {
+            switch self {
+            case .small: 12
+            case .medium: 13
+            case .large: 15
+            }
+        }
+    }
+    enum PanelSize: String, Codable, CaseIterable {
+        case compact, standard, large
+        var size: CGSize {
+            switch self {
+            case .compact: CGSize(width: 400, height: 220)
+            case .standard: CGSize(width: 440, height: 260)
+            case .large: CGSize(width: 520, height: 320)
+            }
+        }
+    }
+
+    static let defaultInstructions =
+        "You are Freya, a concise and helpful assistant that lives in the Mac's notch. Keep answers short."
+
+    var assistantInstructions = Self.defaultInstructions
+    var dotColor: DotColor = .white
+    var textSize: TextSize = .medium
+    var panelSize: PanelSize = .standard
+    /// 50...600 ms
+    var hoverDelayMs = 150
+    /// 0.5...5 s
+    var autoCollapseSeconds = 1.0
+
+    init() {}
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        assistantInstructions = c.value(.assistantInstructions, Self.defaultInstructions)
+        dotColor = c.value(.dotColor, DotColor.white)
+        textSize = c.value(.textSize, TextSize.medium)
+        panelSize = c.value(.panelSize, PanelSize.standard)
+        hoverDelayMs = c.value(.hoverDelayMs, 150)
+        autoCollapseSeconds = c.value(.autoCollapseSeconds, 1.0)
+    }
+}
+
+// MARK: - Teleprompter
+
+struct TeleprompterConfig: Codable, Equatable {
+    /// Scroll speed at 1.0x, in points per second.
+    static let basePointsPerSecond = 26.0
+    static let speedRange = 0.5...3.0
+    static let speedStep = 0.25
+    static let fontSizeRange = 16.0...40.0
+
+    var script = ""
+    /// Multiplier of the base speed.
+    var speed = 1.0
+    var fontSize = 22.0
+
+    var pointsPerSecond: Double { Self.basePointsPerSecond * speed }
+
+    init() {}
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        script = c.value(.script, "")
+        speed = c.value(.speed, 1.0).clamped(to: Self.speedRange)
+        fontSize = c.value(.fontSize, 22.0).clamped(to: Self.fontSizeRange)
+    }
+}
+
+extension Double {
+    func clamped(to range: ClosedRange<Double>) -> Double { min(max(self, range.lowerBound), range.upperBound) }
+}
+
+// MARK: - Feature flags
+
+struct FeatureFlags: Codable, Equatable {
+    /// Hovering the collapsed notch expands it. A click always does.
+    var hoverToExpand = true
+    /// The expanded notch collapses itself shortly after the pointer leaves.
+    var autoCollapse = true
+    /// Show the status dot next to the camera while collapsed.
+    var showStatusDot = true
+    /// Pulse the dot while the assistant is thinking (a render-server animation; no CPU cost).
+    var animateStatusDot = true
+    /// Put the keyboard cursor in the prompt field as soon as the notch expands.
+    var autoFocusInput = true
+    /// Adds a teleprompter next to the chat in the notch.
+    var teleprompter = true
+    /// What happens with a finished AI reply (configured in Settings, not in each chat).
+    var teleprompterReplies = ReplyAction.off
+    /// While the script is on screen, clicks outside don't close the notch (Escape still does).
+    var teleprompterStaysOpen = true
+    /// Keep the notch out of screen sharing and recordings. It stays on your own screen and works the same.
+    var hideFromScreenSharing = true
+    /// Show replies as they arrive instead of all at once.
+    var streamReplies = true
+    /// Microphone button in the prompt bar (speech to text).
+    var dictation = true
+    /// Send the prompt once the user stops talking.
+    var dictationAutoSend = true
+    /// In a voice conversation, read the reply aloud.
+    var speakReplies = false
+    /// Hold this key anywhere to talk to Freya.
+    var pushToTalk = PushToTalkKey.rightOption
+    /// Who turns speech into text and text into speech.
+    var voiceEngine = VoiceEngine.openAI
+    /// OpenAI voice used to read replies (OpenAI engine).
+    var openAIVoice = "alloy"
+    /// Language identifier for voice input (e.g. "es-ES"); empty follows the system.
+    var dictationLanguage = ""
+
+    init() {}
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        hoverToExpand = c.value(.hoverToExpand, true)
+        autoCollapse = c.value(.autoCollapse, true)
+        showStatusDot = c.value(.showStatusDot, true)
+        animateStatusDot = c.value(.animateStatusDot, true)
+        autoFocusInput = c.value(.autoFocusInput, true)
+        teleprompter = c.value(.teleprompter, true)
+        teleprompterStaysOpen = c.value(.teleprompterStaysOpen, true)
+        streamReplies = c.value(.streamReplies, true)
+        hideFromScreenSharing = c.value(.hideFromScreenSharing, true)
+        dictation = c.value(.dictation, true)
+        dictationAutoSend = c.value(.dictationAutoSend, true)
+        speakReplies = c.value(.speakReplies, false)
+        pushToTalk = c.value(.pushToTalk, .rightOption)
+        voiceEngine = c.value(.voiceEngine, .openAI)
+        openAIVoice = c.value(.openAIVoice, "alloy")
+        dictationLanguage = c.value(.dictationLanguage, "")
+        teleprompterReplies = c.value(.teleprompterReplies, .off)
+    }
+}
+
+/// Speech engine: Apple's on this Mac, or OpenAI's audio API (needs the API key; each phrase is sent to the server).
+enum VoiceEngine: String, Codable, CaseIterable {
+    case apple, openAI
+}
+
+/// How a finished AI reply can reach the teleprompter.
+enum ReplyAction: String, Codable, CaseIterable {
+    case off, automatic
+}
+
+private extension KeyedDecodingContainer {
+    func value<T: Decodable>(_ key: Key, _ fallback: T) -> T {
+        (try? decodeIfPresent(T.self, forKey: key)) ?? fallback
+    }
+}
