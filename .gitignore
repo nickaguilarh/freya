@@ -260,3 +260,5 @@ $RECYCLE.BIN/
 ### Freya ###
 # Release artifacts (built by the publish workflow)
 dist/
+# The macOS rule above ignores any file named "Icon"; the icon generator lives in this folder.
+!Resources/Icon/
