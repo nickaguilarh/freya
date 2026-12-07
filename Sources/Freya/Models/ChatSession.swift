@@ -1,0 +1,129 @@
+import Foundation
+import Observation
+
+/// What the assistant is doing. Drives the status dot of the collapsed notch.
+enum AssistantStatus: Equatable {
+    case idle
+    case thinking
+    case error
+}
+
+/// What the status dot says at a glance.
+enum DotState: Equatable {
+    /// Nothing going on.
+    case inactive
+    /// The assistant is working.
+    case working
+    /// Something needs the user: an error, or a reply that arrived while the notch was closed.
+    case attention
+}
+
+struct ChatMessage: Identifiable, Equatable {
+    enum Role { case user, assistant, error }
+
+    let id = UUID()
+    let role: Role
+    var text: String
+}
+
+/// Where replies come from. Yields the reply as text chunks (one chunk when not streaming).
+/// Swap the implementation without touching the views.
+@MainActor
+protocol AssistantPort: AnyObject {
+    func reply(to history: [ChatMessage]) -> AsyncThrowingStream<String, Error>
+}
+
+/// Use case: one conversation with the assistant.
+@Observable
+@MainActor
+final class ChatSession {
+    /// Streamed text reaches the UI at most this often, so a fast stream doesn't redraw (and wake
+    /// the CPU) for every token.
+    static let defaultFlushInterval: Duration = .milliseconds(100)
+
+    private(set) var messages: [ChatMessage] = []
+    private(set) var status: AssistantStatus = .idle
+
+    /// Called with the full text each time a reply finishes successfully. Independent of any view,
+    /// so it fires even when the notch is collapsed.
+    @ObservationIgnored var onReplyFinished: ((String) -> Void)?
+
+    @ObservationIgnored private let assistant: AssistantPort
+    @ObservationIgnored private let flushInterval: Duration
+
+    init(assistant: AssistantPort, flushInterval: Duration = ChatSession.defaultFlushInterval) {
+        self.assistant = assistant
+        self.flushInterval = flushInterval
+    }
+
+    /// A reply arrived and the user hasn't looked at the chat yet.
+    private(set) var hasUnseenReply = false
+
+    /// The chat is on screen: whatever arrived has been seen.
+    func markSeen() {
+        hasUnseenReply = false
+        if status == .error { status = .idle }
+    }
+
+    var dotState: DotState {
+        switch status {
+        case .thinking: .working
+        case .error: .attention
+        case .idle: hasUnseenReply ? .attention : .inactive
+        }
+    }
+
+    var isBusy: Bool { status == .thinking }
+
+    /// The prompt is sent but no reply text has arrived yet. The views show "Thinking…".
+    var isWaitingForReply: Bool { isBusy && messages.last?.role == .user }
+
+    /// Sends `text` and waits for the full reply. Blank input and sends while busy are ignored.
+    func send(_ text: String) async {
+        let prompt = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !prompt.isEmpty, !isBusy else { return }
+
+        messages.append(ChatMessage(role: .user, text: prompt))
+        status = .thinking
+
+        let clock = ContinuousClock()
+        var replyIndex: Int?
+        var buffer = ""
+        var lastFlush = clock.now
+
+        func flush() {
+            guard !buffer.isEmpty else { return }
+            if let index = replyIndex {
+                messages[index].text = buffer
+            } else {
+                messages.append(ChatMessage(role: .assistant, text: buffer))
+                replyIndex = messages.count - 1
+            }
+            lastFlush = clock.now
+        }
+
+        do {
+            for try await chunk in assistant.reply(to: messages) {
+                buffer += chunk
+                // The first chunk shows at once; later ones are coalesced.
+                if replyIndex == nil || clock.now - lastFlush >= flushInterval { flush() }
+            }
+            flush()
+            guard replyIndex != nil else { throw AssistantError.emptyReply }
+            status = .idle
+            hasUnseenReply = true
+            onReplyFinished?(buffer)
+        } catch is CancellationError {
+            flush()
+            status = .idle
+        } catch {
+            flush() // keep whatever arrived before the failure
+            messages.append(ChatMessage(role: .error, text: Self.describe(error)))
+            status = .error
+        }
+    }
+
+    private static func describe(_ error: Error) -> String {
+        (error as? LocalizedError)?.errorDescription ?? "Couldn't get a reply."
+    }
+}
