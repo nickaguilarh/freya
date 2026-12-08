@@ -1,0 +1,500 @@
+import Foundation
+import Libsql
+
+struct WorkStoreError: LocalizedError {
+    let message: String
+    var errorDescription: String? { message }
+}
+
+/// Adapter: `WorkStore` backed by libSQL (SQLite) through libsql-swift.
+///
+/// Always works against a local file. With a Turso `remote` it is an embedded replica: reads are local,
+/// writes go to Turso, and `sync()` is called explicitly (on open and after each write) instead of polling.
+/// A sync that fails after a write never loses the write: the error is remembered and `checkConnection()`
+/// reports it. The SDK classes are not `Sendable`, so they are only touched from inside this actor.
+actor LibsqlWorkStore: WorkStore, BoardStore, ChatHistoryStore {
+    static let schemaVersion = 3
+
+    static var defaultPath: URL {
+        let base = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+        return base.appendingPathComponent("Freya", isDirectory: true).appendingPathComponent("freya.db")
+    }
+
+    private let path: URL
+    private let remote: (url: String, authToken: String)?
+    private var opened: (database: Database, connection: Connection)?
+    /// Last failed sync, cleared by the next success. `checkConnection()` retries and throws.
+    private(set) var lastSyncError: String?
+    private let dates = ISO8601DateFormatter()
+
+    /// `remote == nil` (or an empty URL or token) keeps everything local. `path` is injectable for tests.
+    init(path: URL = LibsqlWorkStore.defaultPath, remote: (url: String, authToken: String)? = nil) {
+        self.path = path
+        if let remote, !remote.url.isEmpty, !remote.authToken.isEmpty {
+            self.remote = remote
+        } else {
+            self.remote = nil
+        }
+        dates.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+    }
+
+    // MARK: - Connection
+
+    func checkConnection() async throws {
+        let (database, _) = try open()
+        guard remote != nil else { return }
+        do {
+            try database.sync()
+            lastSyncError = nil
+        } catch {
+            lastSyncError = "\(error)"
+            throw WorkStoreError(message: "Turso sync failed: \(error)")
+        }
+    }
+
+    private func open() throws -> (database: Database, connection: Connection) {
+        if let opened { return opened }
+        try FileManager.default.createDirectory(at: path.deletingLastPathComponent(), withIntermediateDirectories: true)
+        let database: Database
+        if let remote {
+            database = try Database(path: path.path, url: remote.url, authToken: remote.authToken, syncInterval: 0)
+            // A failed first sync must not make the local data unreachable; `checkConnection()` retries and throws.
+            do { try database.sync() } catch { lastSyncError = "\(error)" }
+        } else {
+            database = try Database(path.path)
+        }
+        let connection = try database.connect()
+        try migrate(connection)
+        opened = (database, connection)
+        return (database, connection)
+    }
+
+    /// Schema versions live in `PRAGMA user_version`. Add a `case` per version; each step runs in a transaction.
+    private func migrate(_ connection: Connection) throws {
+        var version = 0
+        for row in try connection.query("PRAGMA user_version") { version = try row.getInt(0) }
+        guard version <= Self.schemaVersion else {
+            throw WorkStoreError(message: "Database schema v\(version) is newer than this app supports (v\(Self.schemaVersion)).")
+        }
+        while version < Self.schemaVersion {
+            let transaction = try connection.transaction()
+            do {
+                switch version {
+                case 0: try transaction.executeBatch(LibsqlSchema.v1)
+                case 1: try transaction.executeBatch(LibsqlSchema.v2)
+                case 2: try migrateV3(transaction)
+                default: throw WorkStoreError(message: "No migration from schema v\(version).")
+                }
+                version += 1
+                _ = try transaction.execute("PRAGMA user_version = \(version)")
+            } catch {
+                transaction.rollback()
+                throw error
+            }
+            transaction.commit()
+        }
+    }
+
+    /// v3: boards. Existing columns move to a default "Personal" board; with no columns nothing is created
+    /// (the board session seeds a board on first load).
+    private func migrateV3(_ transaction: Transaction) throws {
+        try transaction.executeBatch(LibsqlSchema.v3)
+        var hasColumns = false
+        for row in try transaction.query("SELECT COUNT(*) FROM board_columns") { hasColumns = try row.getInt(0) > 0 }
+        guard hasColumns else { return }
+        let boardID = UUID().uuidString, now = text(Date())
+        _ = try transaction.execute(
+            "INSERT INTO boards (id, title, color_hex, position, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)",
+            [boardID, "Personal", Value.null, 0, now, now])
+        _ = try transaction.execute("UPDATE board_columns SET board_id = ?", [boardID])
+    }
+
+    // MARK: - Work entries
+
+    func workEntries() async throws -> [WorkEntry] {
+        let rows = try open().connection.query(
+            "SELECT id, started_at, ended_at, project, summary, created_at, updated_at FROM work_entries ORDER BY started_at DESC, id")
+        return try rows.map { row in
+            WorkEntry(id: try uuid(row, 0), startedAt: try date(row, 1), endedAt: try optionalDate(row, 2),
+                      project: try row.getString(3), summary: try row.getString(4),
+                      createdAt: try date(row, 5), updatedAt: try date(row, 6))
+        }
+    }
+
+    func save(_ entry: WorkEntry) async throws {
+        try write("""
+            INSERT INTO work_entries (id, started_at, ended_at, project, summary, created_at, updated_at)
+            VALUES (?, ?, ?, ?, ?, ?, ?)
+            ON CONFLICT(id) DO UPDATE SET started_at = excluded.started_at, ended_at = excluded.ended_at,
+                project = excluded.project, summary = excluded.summary, updated_at = excluded.updated_at
+            """,
+            [entry.id.uuidString, text(entry.startedAt), optionalText(entry.endedAt), entry.project, entry.summary,
+             text(entry.createdAt), text(entry.updatedAt)])
+    }
+
+    func deleteWorkEntry(id: UUID) async throws {
+        try write("DELETE FROM work_entries WHERE id = ?", [id.uuidString])
+    }
+
+    // MARK: - Tasks
+
+    func tasks() async throws -> [TaskItem] {
+        let rows = try open().connection.query(
+            "SELECT id, title, notes, status, priority, due_date, created_at, updated_at FROM tasks ORDER BY priority DESC, created_at ASC, id")
+        return try rows.map { row in
+            let rawStatus = try row.getString(3)
+            guard let status = TaskStatus(rawValue: rawStatus) else { throw WorkStoreError(message: "Unknown task status: \(rawStatus)") }
+            return TaskItem(id: try uuid(row, 0), title: try row.getString(1), notes: try row.getString(2), status: status,
+                            priority: try row.getInt(4), dueDate: try optionalDate(row, 5),
+                            createdAt: try date(row, 6), updatedAt: try date(row, 7))
+        }
+    }
+
+    func save(_ task: TaskItem) async throws {
+        try write("""
+            INSERT INTO tasks (id, title, notes, status, priority, due_date, created_at, updated_at)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+            ON CONFLICT(id) DO UPDATE SET title = excluded.title, notes = excluded.notes, status = excluded.status,
+                priority = excluded.priority, due_date = excluded.due_date, updated_at = excluded.updated_at
+            """,
+            [task.id.uuidString, task.title, task.notes, task.status.rawValue, task.priority, optionalText(task.dueDate),
+             text(task.createdAt), text(task.updatedAt)])
+    }
+
+    func deleteTask(id: UUID) async throws {
+        try write("DELETE FROM tasks WHERE id = ?", [id.uuidString])
+    }
+
+    // MARK: - Cron jobs
+
+    func cronJobs() async throws -> [CronJob] {
+        let rows = try open().connection.query("""
+            SELECT id, name, expression, action_kind, payload, enabled, last_run_at, created_at, updated_at
+            FROM cron_jobs ORDER BY created_at ASC, id
+            """)
+        return try rows.map { row in
+            let kind = try row.getString(3)
+            guard let action = CronAction(kind: kind, payload: try row.getString(4)) else {
+                throw WorkStoreError(message: "Unknown cron action kind: \(kind)")
+            }
+            return CronJob(id: try uuid(row, 0), name: try row.getString(1), expression: try row.getString(2), action: action,
+                           enabled: try row.getInt(5) != 0, lastRunAt: try optionalDate(row, 6),
+                           createdAt: try date(row, 7), updatedAt: try date(row, 8))
+        }
+    }
+
+    func save(_ job: CronJob) async throws {
+        try write("""
+            INSERT INTO cron_jobs (id, name, expression, action_kind, payload, enabled, last_run_at, created_at, updated_at)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+            ON CONFLICT(id) DO UPDATE SET name = excluded.name, expression = excluded.expression,
+                action_kind = excluded.action_kind, payload = excluded.payload, enabled = excluded.enabled,
+                last_run_at = excluded.last_run_at, updated_at = excluded.updated_at
+            """,
+            [job.id.uuidString, job.name, job.expression, job.action.kind, job.action.payload, job.enabled ? 1 : 0,
+             optionalText(job.lastRunAt), text(job.createdAt), text(job.updatedAt)])
+    }
+
+    func deleteCronJob(id: UUID) async throws {
+        try write("DELETE FROM cron_jobs WHERE id = ?", [id.uuidString])
+    }
+
+    // MARK: - Board
+
+    func boards() async throws -> [Board] {
+        let rows = try open().connection.query("""
+            SELECT id, title, color_hex, position, created_at, updated_at FROM boards ORDER BY position ASC, id
+            """)
+        return try rows.map { row in
+            Board(id: try uuid(row, 0), title: try row.getString(1), colorHex: try optionalString(row, 2),
+                  position: try row.getInt(3), createdAt: try date(row, 4), updatedAt: try date(row, 5))
+        }
+    }
+
+    func save(_ board: Board) async throws {
+        try write("""
+            INSERT INTO boards (id, title, color_hex, position, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)
+            ON CONFLICT(id) DO UPDATE SET title = excluded.title, color_hex = excluded.color_hex,
+                position = excluded.position, updated_at = excluded.updated_at
+            """,
+            [board.id.uuidString, board.title, optionalValue(board.colorHex), board.position,
+             text(board.createdAt), text(board.updatedAt)])
+    }
+
+    func deleteBoard(id: UUID) async throws {
+        try writeAll([
+            ("DELETE FROM board_cards WHERE column_id IN (SELECT id FROM board_columns WHERE board_id = ?)", [id.uuidString]),
+            ("DELETE FROM board_columns WHERE board_id = ?", [id.uuidString]),
+            ("DELETE FROM boards WHERE id = ?", [id.uuidString])
+        ])
+    }
+
+    func columns() async throws -> [BoardColumn] {
+        let rows = try open().connection.query("""
+            SELECT id, board_id, title, color_hex, position, is_done, wip_limit, created_at, updated_at
+            FROM board_columns ORDER BY board_id ASC, position ASC, id
+            """)
+        return try rows.map { row in
+            BoardColumn(id: try uuid(row, 0), boardID: try uuid(row, 1), title: try row.getString(2),
+                        colorHex: try optionalString(row, 3), position: try row.getInt(4), isDone: try row.getInt(5) != 0,
+                        wipLimit: try optionalInt(row, 6), createdAt: try date(row, 7), updatedAt: try date(row, 8))
+        }
+    }
+
+    func save(_ column: BoardColumn) async throws {
+        try write("""
+            INSERT INTO board_columns (id, board_id, title, color_hex, position, is_done, wip_limit, created_at, updated_at)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+            ON CONFLICT(id) DO UPDATE SET board_id = excluded.board_id, title = excluded.title, color_hex = excluded.color_hex,
+                position = excluded.position, is_done = excluded.is_done, wip_limit = excluded.wip_limit,
+                updated_at = excluded.updated_at
+            """,
+            [column.id.uuidString, column.boardID.uuidString, column.title, optionalValue(column.colorHex), column.position, column.isDone ? 1 : 0,
+             optionalValue(column.wipLimit), text(column.createdAt), text(column.updatedAt)])
+    }
+
+    func deleteColumn(id: UUID) async throws {
+        try writeAll([
+            ("DELETE FROM board_cards WHERE column_id = ?", [id.uuidString]),
+            ("DELETE FROM board_columns WHERE id = ?", [id.uuidString])
+        ])
+    }
+
+    func cards() async throws -> [BoardCard] {
+        let rows = try open().connection.query("""
+            SELECT id, column_id, title, notes, priority, due_date, labels, position, created_at, updated_at
+            FROM board_cards ORDER BY column_id ASC, position ASC, id
+            """)
+        return try rows.map { row in
+            BoardCard(id: try uuid(row, 0), columnID: try uuid(row, 1), title: try row.getString(2), notes: try row.getString(3),
+                      priority: try row.getInt(4), dueDate: try optionalDate(row, 5), labels: try labels(row, 6),
+                      position: try row.getInt(7), createdAt: try date(row, 8), updatedAt: try date(row, 9))
+        }
+    }
+
+    func save(_ card: BoardCard) async throws {
+        try write("""
+            INSERT INTO board_cards (id, column_id, title, notes, priority, due_date, labels, position, created_at, updated_at)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            ON CONFLICT(id) DO UPDATE SET column_id = excluded.column_id, title = excluded.title, notes = excluded.notes,
+                priority = excluded.priority, due_date = excluded.due_date, labels = excluded.labels,
+                position = excluded.position, updated_at = excluded.updated_at
+            """,
+            [card.id.uuidString, card.columnID.uuidString, card.title, card.notes, card.priority, optionalText(card.dueDate),
+             try encodeLabels(card.labels), card.position, text(card.createdAt), text(card.updatedAt)])
+    }
+
+    func deleteCard(id: UUID) async throws {
+        try write("DELETE FROM board_cards WHERE id = ?", [id.uuidString])
+    }
+
+    // MARK: - Chat history
+
+    func conversations() async throws -> [ConversationRecord] {
+        let rows = try open().connection.query(
+            "SELECT id, title, created_at, updated_at FROM conversations ORDER BY updated_at DESC, id DESC")
+        return try rows.map { row in
+            ConversationRecord(id: try uuid(row, 0), title: try row.getString(1),
+                               createdAt: try date(row, 2), updatedAt: try date(row, 3))
+        }
+    }
+
+    func save(_ conversation: ConversationRecord) async throws {
+        try write("""
+            INSERT INTO conversations (id, title, created_at, updated_at) VALUES (?, ?, ?, ?)
+            ON CONFLICT(id) DO UPDATE SET title = excluded.title, updated_at = excluded.updated_at
+            """,
+            [conversation.id.uuidString, conversation.title, text(conversation.createdAt), text(conversation.updatedAt)])
+    }
+
+    func deleteConversation(id: UUID) async throws {
+        try writeAll([
+            ("DELETE FROM chat_messages WHERE conversation_id = ?", [id.uuidString]),
+            ("DELETE FROM conversations WHERE id = ?", [id.uuidString])
+        ])
+    }
+
+    func messages(conversationID: UUID) async throws -> [StoredMessage] {
+        let rows = try open().connection.query("""
+            SELECT id, conversation_id, role, body, created_at FROM chat_messages
+            WHERE conversation_id = ? ORDER BY created_at ASC, id ASC
+            """, [conversationID.uuidString])
+        return try rows.map { row in
+            StoredMessage(id: try uuid(row, 0), conversationID: try uuid(row, 1), role: try row.getString(2),
+                          text: try row.getString(3), createdAt: try date(row, 4))
+        }
+    }
+
+    func save(_ message: StoredMessage) async throws {
+        try write("""
+            INSERT INTO chat_messages (id, conversation_id, role, body, created_at) VALUES (?, ?, ?, ?, ?)
+            ON CONFLICT(id) DO UPDATE SET conversation_id = excluded.conversation_id, role = excluded.role,
+                body = excluded.body
+            """,
+            [message.id.uuidString, message.conversationID.uuidString, message.role, message.text, text(message.createdAt)])
+    }
+
+    // MARK: - Helpers
+    /// Runs a write locally, then syncs. A sync failure is remembered, not thrown: the local write already happened.
+    private func write(_ sql: String, _ params: [ValueRepresentable]) throws {
+        let (database, connection) = try open()
+        _ = try connection.execute(sql, params)
+        syncAfterWrite(database)
+    }
+
+    /// Runs several statements in one transaction (all or nothing), then syncs like `write`.
+    private func writeAll(_ statements: [(sql: String, params: [ValueRepresentable])]) throws {
+        let (database, connection) = try open()
+        let transaction = try connection.transaction()
+        do {
+            for statement in statements { _ = try transaction.execute(statement.sql, statement.params) }
+        } catch {
+            transaction.rollback()
+            throw error
+        }
+        transaction.commit()
+        syncAfterWrite(database)
+    }
+
+    private func syncAfterWrite(_ database: Database) {
+        guard remote != nil else { return }
+        do {
+            try database.sync()
+            lastSyncError = nil
+        } catch {
+            lastSyncError = "\(error)"
+        }
+    }
+
+    private func text(_ date: Date) -> String { dates.string(from: date) }
+    private func optionalText(_ date: Date?) -> ValueRepresentable { date.map { dates.string(from: $0) } ?? Value.null }
+    private func optionalValue(_ value: String?) -> ValueRepresentable { value.map { $0 as ValueRepresentable } ?? Value.null }
+    private func optionalValue(_ value: Int?) -> ValueRepresentable { value.map { $0 as ValueRepresentable } ?? Value.null }
+
+    private func encodeLabels(_ labels: [String]) throws -> String {
+        String(decoding: try JSONEncoder().encode(labels), as: UTF8.self)
+    }
+
+    private func labels(_ row: Row, _ index: Int32) throws -> [String] {
+        try JSONDecoder().decode([String].self, from: Data(try row.getString(index).utf8))
+    }
+
+    private func optionalString(_ row: Row, _ index: Int32) throws -> String? {
+        if case .null = try row.get(index) { return nil }
+        return try row.getString(index)
+    }
+
+    private func optionalInt(_ row: Row, _ index: Int32) throws -> Int? {
+        if case .null = try row.get(index) { return nil }
+        return try row.getInt(index)
+    }
+
+    private func uuid(_ row: Row, _ index: Int32) throws -> UUID {
+        let raw = try row.getString(index)
+        guard let id = UUID(uuidString: raw) else { throw WorkStoreError(message: "Invalid UUID in database: \(raw)") }
+        return id
+    }
+
+    private func date(_ row: Row, _ index: Int32) throws -> Date {
+        let raw = try row.getString(index)
+        guard let date = dates.date(from: raw) else { throw WorkStoreError(message: "Invalid date in database: \(raw)") }
+        return date
+    }
+
+    private func optionalDate(_ row: Row, _ index: Int32) throws -> Date? {
+        if case .null = try row.get(index) { return nil }
+        return try date(row, index)
+    }
+}
+
+/// SQL per schema version.
+private enum LibsqlSchema {
+    static let v1 = """
+        CREATE TABLE IF NOT EXISTS work_entries (
+            id TEXT PRIMARY KEY,
+            started_at TEXT NOT NULL,
+            ended_at TEXT,
+            project TEXT NOT NULL,
+            summary TEXT NOT NULL,
+            created_at TEXT NOT NULL,
+            updated_at TEXT NOT NULL
+        );
+        CREATE TABLE IF NOT EXISTS tasks (
+            id TEXT PRIMARY KEY,
+            title TEXT NOT NULL,
+            notes TEXT NOT NULL,
+            status TEXT NOT NULL,
+            priority INTEGER NOT NULL,
+            due_date TEXT,
+            created_at TEXT NOT NULL,
+            updated_at TEXT NOT NULL
+        );
+        CREATE TABLE IF NOT EXISTS cron_jobs (
+            id TEXT PRIMARY KEY,
+            name TEXT NOT NULL,
+            expression TEXT NOT NULL,
+            action_kind TEXT NOT NULL,
+            payload TEXT NOT NULL,
+            enabled INTEGER NOT NULL,
+            last_run_at TEXT,
+            created_at TEXT NOT NULL,
+            updated_at TEXT NOT NULL
+        );
+        CREATE INDEX IF NOT EXISTS idx_work_entries_started_at ON work_entries(started_at);
+        CREATE INDEX IF NOT EXISTS idx_tasks_status ON tasks(status);
+        """
+    static let v2 = """
+        CREATE TABLE IF NOT EXISTS board_columns (
+            id TEXT PRIMARY KEY,
+            title TEXT NOT NULL,
+            color_hex TEXT,
+            position INTEGER NOT NULL,
+            is_done INTEGER NOT NULL,
+            wip_limit INTEGER,
+            created_at TEXT NOT NULL,
+            updated_at TEXT NOT NULL
+        );
+        CREATE TABLE IF NOT EXISTS board_cards (
+            id TEXT PRIMARY KEY,
+            column_id TEXT NOT NULL,
+            title TEXT NOT NULL,
+            notes TEXT NOT NULL,
+            priority INTEGER NOT NULL,
+            due_date TEXT,
+            labels TEXT NOT NULL,
+            position INTEGER NOT NULL,
+            created_at TEXT NOT NULL,
+            updated_at TEXT NOT NULL
+        );
+        CREATE TABLE IF NOT EXISTS conversations (
+            id TEXT PRIMARY KEY,
+            title TEXT NOT NULL,
+            created_at TEXT NOT NULL,
+            updated_at TEXT NOT NULL
+        );
+        CREATE TABLE IF NOT EXISTS chat_messages (
+            id TEXT PRIMARY KEY,
+            conversation_id TEXT NOT NULL,
+            role TEXT NOT NULL,
+            body TEXT NOT NULL,
+            created_at TEXT NOT NULL
+        );
+        CREATE INDEX IF NOT EXISTS idx_board_columns_position ON board_columns(position);
+        CREATE INDEX IF NOT EXISTS idx_board_cards_column_position ON board_cards(column_id, position);
+        CREATE INDEX IF NOT EXISTS idx_conversations_updated_at ON conversations(updated_at);
+        CREATE INDEX IF NOT EXISTS idx_chat_messages_conversation ON chat_messages(conversation_id, created_at);
+        """
+    static let v3 = """
+        CREATE TABLE IF NOT EXISTS boards (
+            id TEXT PRIMARY KEY,
+            title TEXT NOT NULL,
+            color_hex TEXT,
+            position INTEGER NOT NULL,
+            created_at TEXT NOT NULL,
+            updated_at TEXT NOT NULL
+        );
+        ALTER TABLE board_columns ADD COLUMN board_id TEXT NOT NULL DEFAULT '';
+        CREATE INDEX IF NOT EXISTS idx_boards_position ON boards(position);
+        CREATE INDEX IF NOT EXISTS idx_board_columns_board ON board_columns(board_id, position);
+        """
+}

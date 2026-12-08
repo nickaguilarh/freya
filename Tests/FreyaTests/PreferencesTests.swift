@@ -202,6 +202,32 @@ final class TeleprompterTests: XCTestCase {
         XCTAssertTrue(Preferences().features.teleprompterStaysOpen)
     }
 
+    func testSlackDefaultsAndOldDataDecoding() throws {
+        XCTAssertFalse(Preferences().features.slack)
+        XCTAssertNil(Preferences().slackChannel)
+        let old = try JSONDecoder().decode(Preferences.self, from: Data(#"{"features":{"hoverToExpand":false}}"#.utf8))
+        XCTAssertFalse(old.features.slack)
+        XCTAssertNil(old.slackChannel)
+        var preferences = Preferences()
+        preferences.slackChannel = "#general"
+        preferences.features.slack = true
+        let decoded = try JSONDecoder().decode(Preferences.self, from: JSONEncoder().encode(preferences))
+        XCTAssertEqual(decoded.slackChannel, "#general")
+        XCTAssertTrue(decoded.features.slack)
+    }
+
+    func testSlackTokenRoundTrip() throws {
+        let settings = AppSettings(store: InMemoryPreferencesStore(), secrets: InMemorySecretStore())
+        settings.refreshSlackTokenState()
+        XCTAssertFalse(settings.hasSlackToken)
+        try settings.saveSlackToken("  xoxb-1  ")
+        XCTAssertEqual(settings.slackToken(), "xoxb-1")
+        XCTAssertTrue(settings.hasSlackToken)
+        try settings.clearSlackToken()
+        XCTAssertNil(settings.slackToken())
+        XCTAssertFalse(settings.hasSlackToken)
+    }
+
     func testSavedValuesOutOfRangeAreClamped() throws {
         let json = Data(#"{"teleprompter":{"speed":99,"fontSize":2,"script":"hi"}}"#.utf8)
         let config = try JSONDecoder().decode(Preferences.self, from: json).teleprompter

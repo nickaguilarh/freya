@@ -2,7 +2,7 @@ import SwiftUI
 
 /// The areas of the settings, shown as the sidebar.
 enum SettingsPane: String, CaseIterable, Identifiable {
-    case ai, personalization, teleprompter, voice, features, about
+    case ai, personalization, teleprompter, voice, storage, features, about
 
     var id: String { rawValue }
 
@@ -12,6 +12,7 @@ enum SettingsPane: String, CaseIterable, Identifiable {
         case .personalization: "Personalization"
         case .teleprompter: "Teleprompter"
         case .voice: "Voice"
+        case .storage: "Storage"
         case .features: "Features"
         case .about: "About"
         }
@@ -23,6 +24,7 @@ enum SettingsPane: String, CaseIterable, Identifiable {
         case .personalization: "paintbrush.fill"
         case .teleprompter: "text.alignleft"
         case .voice: "mic.fill"
+        case .storage: "externaldrive.fill"
         case .features: "switch.2"
         case .about: "info.circle.fill"
         }
@@ -34,6 +36,7 @@ enum SettingsPane: String, CaseIterable, Identifiable {
         case .personalization: .pink
         case .teleprompter: .teal
         case .voice: .red
+        case .storage: .blue
         case .features: .orange
         case .about: .gray
         }
@@ -49,15 +52,19 @@ enum SettingsPane: String, CaseIterable, Identifiable {
 struct SettingsView: View {
     let settings: AppSettings
     let catalog: ModelCatalogPort
+    /// Opens the work database (syncing with Turso if configured) and throws when that fails.
+    let checkStorage: () async throws -> Void
     /// Called with the selected pane, now and whenever it changes.
     let onPaneChange: (SettingsPane) -> Void
 
     @State private var selection: SettingsPane
 
     init(settings: AppSettings, catalog: ModelCatalogPort, initialPane: SettingsPane = .ai,
+         checkStorage: @escaping () async throws -> Void = {},
          onPaneChange: @escaping (SettingsPane) -> Void = { _ in }) {
         self.settings = settings
         self.catalog = catalog
+        self.checkStorage = checkStorage
         self.onPaneChange = onPaneChange
         _selection = State(initialValue: initialPane)
     }
@@ -89,6 +96,7 @@ struct SettingsView: View {
         case .personalization: PersonalizationTab(settings: settings)
         case .teleprompter: TeleprompterTab(settings: settings)
         case .voice: VoiceTab(settings: settings)
+        case .storage: StorageSettingsView(settings: settings, checkConnection: checkStorage)
         case .features: FeaturesTab(settings: settings)
         case .about: AboutTab(settings: settings)
         }

@@ -21,15 +21,23 @@ final class AppSettings {
     private(set) var preferences: Preferences
     /// Cached so views don't hit the Keychain on every redraw. Call `refreshTokenState()` when needed.
     private(set) var hasToken = false
+    /// Same, for the Turso auth token.
+    private(set) var hasTursoToken = false
+    /// Same, for the Slack bot token.
+    private(set) var hasSlackToken = false
 
     /// Called after every change, so the notch can apply it live.
     @ObservationIgnored var onChange: ((Preferences) -> Void)?
     @ObservationIgnored private let store: PreferencesStore
     @ObservationIgnored private let secrets: SecretStore
+    @ObservationIgnored private let tursoSecrets: SecretStore
+    @ObservationIgnored private let slackSecrets: SecretStore
 
-    init(store: PreferencesStore, secrets: SecretStore) {
+    init(store: PreferencesStore, secrets: SecretStore, tursoSecrets: SecretStore? = nil, slackSecrets: SecretStore? = nil) {
         self.store = store
         self.secrets = secrets
+        self.tursoSecrets = tursoSecrets ?? InMemorySecretStore()
+        self.slackSecrets = slackSecrets ?? InMemorySecretStore()
         preferences = store.load()
     }
 
@@ -74,6 +82,42 @@ final class AppSettings {
     func clearToken() throws {
         try secrets.setToken(nil)
         refreshTokenState()
+    }
+
+    // MARK: Turso token
+
+    func tursoToken() -> String? { tursoSecrets.token() }
+
+    func refreshTursoTokenState() {
+        hasTursoToken = tursoSecrets.token()?.isEmpty == false
+    }
+
+    func saveTursoToken(_ token: String) throws {
+        try tursoSecrets.setToken(token.trimmingCharacters(in: .whitespacesAndNewlines))
+        refreshTursoTokenState()
+    }
+
+    func clearTursoToken() throws {
+        try tursoSecrets.setToken(nil)
+        refreshTursoTokenState()
+    }
+
+    // MARK: Slack token
+
+    func slackToken() -> String? { slackSecrets.token() }
+
+    func refreshSlackTokenState() {
+        hasSlackToken = slackSecrets.token()?.isEmpty == false
+    }
+
+    func saveSlackToken(_ token: String) throws {
+        try slackSecrets.setToken(token.trimmingCharacters(in: .whitespacesAndNewlines))
+        refreshSlackTokenState()
+    }
+
+    func clearSlackToken() throws {
+        try slackSecrets.setToken(nil)
+        refreshSlackTokenState()
     }
 
     // MARK: Assistant
