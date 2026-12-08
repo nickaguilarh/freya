@@ -769,7 +769,7 @@
 				INFOPLIST_FILE = Resources/Info.plist;
 				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/../Frameworks";
 				MACOSX_DEPLOYMENT_TARGET = 14.0;
-				MARKETING_VERSION = 0.1.0; /* x-release-please-version */
+				MARKETING_VERSION = 0.2.0; /* x-release-please-version */
 				PRODUCT_BUNDLE_IDENTIFIER = com.freya.app;
 				PRODUCT_NAME = Freya;
 				SDKROOT = macosx;
@@ -794,7 +794,7 @@
 				INFOPLIST_FILE = Resources/Info.plist;
 				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/../Frameworks";
 				MACOSX_DEPLOYMENT_TARGET = 14.0;
-				MARKETING_VERSION = 0.1.0; /* x-release-please-version */
+				MARKETING_VERSION = 0.2.0; /* x-release-please-version */
 				PRODUCT_BUNDLE_IDENTIFIER = com.freya.app;
 				PRODUCT_NAME = Freya;
 				SDKROOT = macosx;
