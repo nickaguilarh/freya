@@ -48,6 +48,14 @@ final class ChatSession {
     /// so it fires even when the notch is collapsed.
     @ObservationIgnored var onReplyFinished: ((String) -> Void)?
 
+    /// Called once for each user message sent and each finished assistant or error message, in
+    /// transcript order. Lets a history keep a copy without watching the views.
+    @ObservationIgnored var onMessageCommitted: ((ChatMessage) -> Void)?
+
+    /// Bumped by `reset()` and `restore(_:)` so a reply still streaming for the old transcript
+    /// stops touching the new one.
+    @ObservationIgnored private var generation = 0
+
     @ObservationIgnored private let assistant: AssistantPort
     @ObservationIgnored private let flushInterval: Duration
 
@@ -78,13 +86,29 @@ final class ChatSession {
     /// The prompt is sent but no reply text has arrived yet. The views show "Thinking…".
     var isWaitingForReply: Bool { isBusy && messages.last?.role == .user }
 
+    /// Replaces the transcript with a saved one. Idle afterwards; an in-flight reply is dropped.
+    func restore(_ saved: [ChatMessage]) {
+        generation += 1
+        messages = saved
+        status = .idle
+        hasUnseenReply = false
+    }
+
+    /// Starts an empty transcript. An in-flight reply is dropped.
+    func reset() {
+        restore([])
+    }
+
     /// Sends `text` and waits for the full reply. Blank input and sends while busy are ignored.
     func send(_ text: String) async {
         let prompt = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !prompt.isEmpty, !isBusy else { return }
 
-        messages.append(ChatMessage(role: .user, text: prompt))
+        let token = generation
+        let userMessage = ChatMessage(role: .user, text: prompt)
+        messages.append(userMessage)
         status = .thinking
+        onMessageCommitted?(userMessage)
 
         let clock = ContinuousClock()
         var replyIndex: Int?
@@ -102,24 +126,37 @@ final class ChatSession {
             lastFlush = clock.now
         }
 
+        func commitReply() {
+            if let index = replyIndex { onMessageCommitted?(messages[index]) }
+        }
+
         do {
             for try await chunk in assistant.reply(to: messages) {
+                guard token == generation else { return }
                 buffer += chunk
                 // The first chunk shows at once; later ones are coalesced.
                 if replyIndex == nil || clock.now - lastFlush >= flushInterval { flush() }
             }
+            guard token == generation else { return }
             flush()
             guard replyIndex != nil else { throw AssistantError.emptyReply }
             status = .idle
             hasUnseenReply = true
+            commitReply()
             onReplyFinished?(buffer)
         } catch is CancellationError {
+            guard token == generation else { return }
             flush()
             status = .idle
+            commitReply()
         } catch {
+            guard token == generation else { return }
             flush() // keep whatever arrived before the failure
-            messages.append(ChatMessage(role: .error, text: Self.describe(error)))
+            commitReply()
+            let failure = ChatMessage(role: .error, text: Self.describe(error))
+            messages.append(failure)
             status = .error
+            onMessageCommitted?(failure)
         }
     }
 

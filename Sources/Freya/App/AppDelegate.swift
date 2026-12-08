@@ -9,6 +9,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var pushToTalk: PushToTalk?
     private var interactor: NotchInteractor?
     private var settingsWindow: SettingsWindowController?
+    private var mainWindow: MainWindowController?
+    private var settings: AppSettings?
+    /// The database behind the work store, the board and the chat history. Created lazily, and again if the
+    /// Turso URL or token change. See `stores(settings:debug:)`.
+    private var stores: Stores?
+    private var storesConfig: String?
+
+    /// One database, three ports. Debug runs get one in-memory fake per port.
+    private struct Stores {
+        let work: any WorkStore
+        let board: any BoardStore
+        let history: any ChatHistoryStore
+    }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         // No Dock icon. Redundant with `LSUIElement` in Info.plist, but also covers
@@ -20,7 +33,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         // Storage: real adapters, or in-memory ones for debug runs.
         let settings = AppSettings(
             store: debug.isActive ? InMemoryPreferencesStore(debug.preferences) : UserDefaultsPreferencesStore(),
-            secrets: debug.isActive ? InMemorySecretStore() : KeychainSecretStore()
+            secrets: debug.isActive ? InMemorySecretStore() : KeychainSecretStore(),
+            tursoSecrets: debug.isActive ? InMemorySecretStore() : KeychainSecretStore(service: "com.freya.app.turso", account: "auth-token"),
+            slackSecrets: debug.isActive ? InMemorySecretStore() : KeychainSecretStore(service: "com.freya.app.slack", account: "bot-token")
         )
 
         // Core.
@@ -28,7 +43,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let state = NotchState(geometry: NotchGeometry(metrics: metrics))
         let client = OpenAICompatibleClient(settings: settings)
         let chat = ChatSession(assistant: client)
+        // Board and chat history are always stored locally. The work store flag and the Turso settings
+        // only decide whether that same database is an embedded replica (read when it is created).
+        let db = stores(settings: settings, debug: debug)
+        let board = BoardSession(store: db.board)
+        let history = ChatHistorySession(store: db.history, chat: chat)
         let teleprompter = TeleprompterSession(settings: settings)
+        let (slack, slackShare) = makeSlack(settings: settings, debug: debug)
         let conversation = ConversationSession(
             dictation: DictationSession(recognizer: RoutingRecognizer(
                 apple: AppleSpeechRecognizer(),
@@ -56,8 +77,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             AnyView(SettingsView(settings: settings,
                                  catalog: client,
                                  initialPane: SettingsPane(argument: debug.pane),
+                                 checkStorage: { [weak self, weak settings] in
+                                     guard let self, let settings, let store = self.workStore(settings: settings, debug: debug) else {
+                                         throw StorageSetupError.disabled
+                                     }
+                                     try await store.checkConnection()
+                                 },
                                  onPaneChange: onPaneChange))
         }
+
+        let mainWindow = makeMainWindow(settings: settings, board: board, history: history, slack: slack, slackShare: slackShare,
+                                        settingsWindow: settingsWindow, interactor: interactor)
+        Task { @MainActor in (await board.load(), await history.reload()) }
 
         // Settings changes apply live.
         interactor.apply(settings.preferences)
@@ -100,12 +131,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
 
         window.show()
-        self.window = window
-        self.interactor = interactor
+        (self.window, self.interactor) = (window, interactor)
         self.settingsWindow = settingsWindow
+        self.mainWindow = mainWindow
+        self.settings = settings
 
         runDebugScript(debug, interactor: interactor, chat: chat, teleprompter: teleprompter)
-        // First launch: show the settings so the user can add an API key.
+        // The main window is the entry point. Debug runs only open it with --debug-main.
+        if settings.preferences.features.mainWindow, !debug.isActive || debug.openMain {
+            mainWindow.show()
+        }
+        // First launch: show the settings (in front of the main window) so the user can add an API key.
         let firstRun = settings.consumeFirstRun()
         if debug.openSettings || firstRun {
             settingsWindow.show()
@@ -114,12 +150,72 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
     }
 
-    /// Opening Freya again (Finder, Spotlight, `open`) opens the settings: an agent app has no
-    /// Dock icon or menu bar to click, so this is the way in besides the gear.
+    /// Opening Freya again (Finder, Spotlight, `open`) opens the main window, or the settings if that flag
+    /// is off: an agent app has no Dock icon or menu bar to click, so this is the way in besides the gear.
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
         interactor?.collapse()
-        settingsWindow?.show()
+        if settings?.preferences.features.mainWindow == true {
+            mainWindow?.show()
+        } else {
+            settingsWindow?.show()
+        }
         return false
+    }
+
+    private func makeSlack(settings: AppSettings, debug: DebugOptions) -> (any SlackPort, SlackShareSession) {
+        let slack: any SlackPort = debug.isActive ? InMemorySlack() : SlackWebAPIClient(settings: settings)
+        let share = SlackShareSession(slack: slack,
+                                      channel: { [weak settings] in settings?.preferences.slackChannel?.nilIfEmpty },
+                                      isEnabled: { [weak settings] in settings?.preferences.features.slack == true })
+        return (slack, share)
+    }
+
+    private func makeMainWindow(settings: AppSettings, board: BoardSession, history: ChatHistorySession,
+                                slack: any SlackPort, slackShare: SlackShareSession,
+                                settingsWindow: SettingsWindowController, interactor: NotchInteractor) -> MainWindowController {
+        MainWindowController { [settings, weak settingsWindow, weak interactor] in
+            AnyView(MainView(features: settings.preferences.features,
+                             board: board,
+                             history: history,
+                             settings: settings,
+                             slackShare: slackShare,
+                             onOpenSettings: { settingsWindow?.show() },
+                             onOpenInNotch: {
+                                 interactor?.selectMode(.chat)
+                                 interactor?.expand()
+                             },
+                             checkSlack: { try await slack.checkConnection() }))
+        }
+    }
+
+    /// The database, built on first use. It is an embedded replica only when `FeatureFlags.workStore` is on and a
+    /// Turso URL and token are set; otherwise it is the local file. Debug runs get in-memory fakes. It is rebuilt
+    /// when that configuration changes, but the board and history sessions keep the one they were built with
+    /// until the next launch. Callers must not keep the returned stores across settings changes.
+    private func stores(settings: AppSettings, debug: DebugOptions) -> Stores {
+        let sync = settings.preferences.features.workStore
+        let url = sync ? settings.preferences.tursoURL : nil
+        let token = sync ? settings.tursoToken() : nil
+        let config = "\(url ?? "")\n\(token ?? "")"
+        if let stores, storesConfig == config { return stores }
+
+        let built: Stores
+        if debug.isActive {
+            built = Stores(work: InMemoryWorkStore(), board: InMemoryBoardStore(), history: InMemoryChatHistoryStore())
+        } else {
+            let remote = url.flatMap { url in token.flatMap { $0.isEmpty ? nil : (url: url, authToken: $0) } }
+            let libsql = LibsqlWorkStore(remote: remote)
+            built = Stores(work: libsql, board: libsql, history: libsql)
+        }
+        stores = built
+        storesConfig = config
+        return built
+    }
+
+    /// The work store, only when its flag is on (it backs "Test connection" in the settings).
+    private func workStore(settings: AppSettings, debug: DebugOptions) -> (any WorkStore)? {
+        guard settings.preferences.features.workStore else { return nil }
+        return stores(settings: settings, debug: debug).work
     }
 
     /// Dev aid, see `DebugOptions`. Lets us capture the notch without moving the mouse.
@@ -140,4 +236,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
 private extension String {
     var nilIfEmpty: String? { isEmpty ? nil : self }
+}
+
+private enum StorageSetupError: LocalizedError {
+    case disabled
+    var errorDescription: String? { "Turn on the work database first." }
 }

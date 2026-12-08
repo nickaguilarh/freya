@@ -8,6 +8,10 @@ struct Preferences: Codable, Equatable {
     var teleprompter = TeleprompterConfig()
     /// False until the settings window has been shown once (first launch).
     var hasOpenedSettings = false
+    /// Turso database URL (e.g. `libsql://freya.turso.io`); `nil` keeps the database local. The token lives in the Keychain.
+    var tursoURL: String?
+    /// Slack channel (`#general` or an id) that shares go to. The bot token lives in the Keychain.
+    var slackChannel: String?
 
     init() {}
 
@@ -19,6 +23,8 @@ struct Preferences: Codable, Equatable {
         features = c.value(.features, FeatureFlags())
         teleprompter = c.value(.teleprompter, TeleprompterConfig())
         hasOpenedSettings = c.value(.hasOpenedSettings, false)
+        tursoURL = try? c.decodeIfPresent(String.self, forKey: .tursoURL)
+        slackChannel = try? c.decodeIfPresent(String.self, forKey: .slackChannel)
     }
 
     /// The notch behavior these preferences ask for.
@@ -176,6 +182,12 @@ struct FeatureFlags: Codable, Equatable {
     var openAIVoice = "alloy"
     /// Language identifier for voice input (e.g. "es-ES"); empty follows the system.
     var dictationLanguage = ""
+    /// Keep work entries, tasks and cron jobs in a local database (optionally synced with Turso). Opt-in.
+    var workStore = false
+    /// Open the main window (board and chat history) on launch and when Freya is opened again.
+    var mainWindow = true
+    /// Share cards and board summaries to Slack. Opt-in.
+    var slack = false
 
     init() {}
 
@@ -198,6 +210,9 @@ struct FeatureFlags: Codable, Equatable {
         openAIVoice = c.value(.openAIVoice, "alloy")
         dictationLanguage = c.value(.dictationLanguage, "")
         teleprompterReplies = c.value(.teleprompterReplies, .off)
+        workStore = c.value(.workStore, false)
+        mainWindow = c.value(.mainWindow, true)
+        slack = c.value(.slack, false)
     }
 }
 

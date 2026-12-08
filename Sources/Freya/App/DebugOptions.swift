@@ -6,6 +6,7 @@ import Foundation
 ///     --debug-expand          expand after 2 s, collapse 3 s later
 ///     --debug-hold            ...and stay open (also turns auto-collapse off)
 ///     --debug-settings        open the settings window on launch
+///     --debug-main            open the main window on launch (it stays closed in other debug runs)
 ///     --debug-pane=NAME       with --debug-settings: ai, personalization, features or about
 ///     --debug-base-url=URL    use an OpenAI-compatible server at URL
 ///     --debug-no-stream       disable streaming
@@ -16,6 +17,7 @@ struct DebugOptions {
     let expand: Bool
     let hold: Bool
     let openSettings: Bool
+    let openMain: Bool
     let pane: String?
     let baseURL: String?
     let noStream: Bool
@@ -36,6 +38,7 @@ struct DebugOptions {
         expand = arguments.contains("--debug-expand")
         hold = arguments.contains("--debug-hold")
         openSettings = arguments.contains("--debug-settings")
+        openMain = arguments.contains("--debug-main")
         pane = value("debug-pane")
         baseURL = value("debug-base-url")
         noStream = arguments.contains("--debug-no-stream")

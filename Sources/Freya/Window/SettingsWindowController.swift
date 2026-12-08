@@ -41,7 +41,7 @@ final class SettingsWindowController: NSObject, NSWindowDelegate {
             self.window = window
         }
 
-        NSApp.setActivationPolicy(.regular)
+        if let window { RegularActivation.opened(window) }
         NSApp.activate(ignoringOtherApps: true)
         window?.makeKeyAndOrderFront(nil)
         // Don't start with the first text field focused and its text selected.
@@ -49,7 +49,7 @@ final class SettingsWindowController: NSObject, NSWindowDelegate {
     }
 
     func windowWillClose(_ notification: Notification) {
-        // Back to an agent app: no Dock icon.
-        NSApp.setActivationPolicy(.accessory)
+        // Back to an agent app (no Dock icon) once no window is left.
+        if let window { RegularActivation.closed(window) }
     }
 }

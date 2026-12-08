@@ -132,6 +132,57 @@
 		FAB9B96C9EB632A5A63B5975 /* NotchGeometryTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = F86B7195E987398EB5AAB7C0 /* NotchGeometryTests.swift */; };
 		FB4BCE09BE64424470011CB3 /* ConversationSession.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1F6C9A0AFFD3CE46238A8390 /* ConversationSession.swift */; };
 		FB806A04CA6AC32545699CC0 /* AppleSpeechSynthesizer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 38A0F3B4FB402A39EE427A56 /* AppleSpeechSynthesizer.swift */; };
+		78DC91FE23EDE2573827A4D8 /* WorkStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 90988BE84C87864CC06E9C20 /* WorkStore.swift */; };
+		1E77F5A1D9F34EBA2666D6F7 /* WorkStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 90988BE84C87864CC06E9C20 /* WorkStore.swift */; };
+		1E8514B22632D7A3787C20C0 /* LibsqlWorkStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = D2ADCCDAA51732855AC5BFA0 /* LibsqlWorkStore.swift */; };
+		A16B92DA673D7DF22A644B55 /* LibsqlWorkStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = D2ADCCDAA51732855AC5BFA0 /* LibsqlWorkStore.swift */; };
+		10A14783C7B61549928540E1 /* StorageSettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = D9CF180FE3F131EC9B4302A9 /* StorageSettingsView.swift */; };
+		45242CD6A3554CABCFE85485 /* WorkStoreTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 96E4577026D6030AAA80D565 /* WorkStoreTests.swift */; };
+		D43AD332FF6047D90B58DDC8 /* LibsqlWorkStoreTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A6858934CAAAC43274420DBC /* LibsqlWorkStoreTests.swift */; };
+		B8508E93AAE5E2DCFB4593EE /* Libsql in Frameworks */ = {isa = PBXBuildFile; productRef = 80B2C8120428C0BBA4FDFDD1 /* Libsql */; };
+		13AAC42E8693D177943BE545 /* Libsql in Frameworks */ = {isa = PBXBuildFile; productRef = A286322FE04BB31EAD5F0031 /* Libsql */; };
+		A920F4392C3871BAA00AFFD8 /* BoardStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = F5CDF51EC66433A630D83A84 /* BoardStore.swift */; };
+		6B4DF5F23B33060F9604B01E /* BoardStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = F5CDF51EC66433A630D83A84 /* BoardStore.swift */; };
+		1D31EC4E10C709A5C3E8F2D4 /* BoardSession.swift in Sources */ = {isa = PBXBuildFile; fileRef = 36E40D1889694E05CA184DC7 /* BoardSession.swift */; };
+		A1A2E5A2064F1790085329D6 /* BoardSession.swift in Sources */ = {isa = PBXBuildFile; fileRef = 36E40D1889694E05CA184DC7 /* BoardSession.swift */; };
+		C06147D7F23A09CF004EFE2F /* ChatHistoryStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3EB7A032EF125A116424D989 /* ChatHistoryStore.swift */; };
+		06F2397210859DA1E1BB4B70 /* ChatHistoryStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3EB7A032EF125A116424D989 /* ChatHistoryStore.swift */; };
+		DE72C640C4D85E01AB22EC0B /* ChatHistorySession.swift in Sources */ = {isa = PBXBuildFile; fileRef = D11A756D5844D84F322EB071 /* ChatHistorySession.swift */; };
+		0D291219C9B2907BAF588029 /* ChatHistorySession.swift in Sources */ = {isa = PBXBuildFile; fileRef = D11A756D5844D84F322EB071 /* ChatHistorySession.swift */; };
+		F46900F8EBAE48EFF786C9F6 /* MainSection.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3CE82559F2A54FD83BF053D2 /* MainSection.swift */; };
+		B30E7E2E839E6F5358E20DB1 /* MainSection.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3CE82559F2A54FD83BF053D2 /* MainSection.swift */; };
+		DE3E5764C6A6C6878DB44AA0 /* MainWindowController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 03DCB7A4157412AE2B2ACFE5 /* MainWindowController.swift */; };
+		7F7C31D1E56A13A47043C2A8 /* MainView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 75E017A4F2C4127F892D013A /* MainView.swift */; };
+		674F4639D90F42A886E681E3 /* ChatHistoryView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5AD6889449CAE011ABB8D16D /* ChatHistoryView.swift */; };
+		B9FADA706F2C3F311EC96DA8 /* BoardCardView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 856DE71DC2377814A5C676BD /* BoardCardView.swift */; };
+		ABB3F42EF30D53601A7503F3 /* BoardColumnView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 556E9E5830FB24323F515FA8 /* BoardColumnView.swift */; };
+		74CFFFA68D3A5B22E2A7AF2E /* BoardSupport.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5A28407FABFFEB2F04799124 /* BoardSupport.swift */; };
+		04D600631D73D058EAAE6911 /* BoardView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A53E6D5EA8DDF82BBF6AF274 /* BoardView.swift */; };
+		495AEC2F1E27568A7CCAAFBF /* CardEditorSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = E34E20663B7D6B751375C5FD /* CardEditorSheet.swift */; };
+		FB441BD32931361472427A60 /* ColumnSettingsPopover.swift in Sources */ = {isa = PBXBuildFile; fileRef = B46DD67126D0A86E2282FCA5 /* ColumnSettingsPopover.swift */; };
+		85CB37B28B16986E38B49B2E /* BoardSessionTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 46CD7E60CF8C5F6FA20C0A33 /* BoardSessionTests.swift */; };
+		5463B4F9CB2EDE6FA3652717 /* ChatHistorySessionTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = EB28B194F9CAEEEEEA13FAF6 /* ChatHistorySessionTests.swift */; };
+		FCDF98602D28F6E18B135821 /* LibsqlBoardHistoryTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = E9DF8648DA884CE04200C0D0 /* LibsqlBoardHistoryTests.swift */; };
+		308CC959CF773EB7768CB5F1 /* MainSectionTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9B97DE5C898F1840439C6738 /* MainSectionTests.swift */; };
+		ADA64842EC42F7DC85AF2177 /* BoardLens.swift in Sources */ = {isa = PBXBuildFile; fileRef = C8F1ECCA8B5FAEAC8C8D470D /* BoardLens.swift */; };
+		B1CEB24D29EF94E94F31491B /* BoardLens.swift in Sources */ = {isa = PBXBuildFile; fileRef = C8F1ECCA8B5FAEAC8C8D470D /* BoardLens.swift */; };
+		DAB1938768F5BF231F417855 /* SlackPort.swift in Sources */ = {isa = PBXBuildFile; fileRef = 094B4A54FB3D8563EBF9A006 /* SlackPort.swift */; };
+		157154F79B55DBF75B50D2AC /* SlackPort.swift in Sources */ = {isa = PBXBuildFile; fileRef = 094B4A54FB3D8563EBF9A006 /* SlackPort.swift */; };
+		CBEB41726F7A73DB2A307230 /* SlackShareSession.swift in Sources */ = {isa = PBXBuildFile; fileRef = 435C23BDFFF8C469CAEB4C14 /* SlackShareSession.swift */; };
+		71B3AD2E00271133E19D23D9 /* SlackShareSession.swift in Sources */ = {isa = PBXBuildFile; fileRef = 435C23BDFFF8C469CAEB4C14 /* SlackShareSession.swift */; };
+		7FD1A2D4F47C7FCA03E8292D /* SlackMessageFormatter.swift in Sources */ = {isa = PBXBuildFile; fileRef = F5F552E0D2CF51B2AFD8BA98 /* SlackMessageFormatter.swift */; };
+		502E3AEA0C59A61865907EBC /* SlackMessageFormatter.swift in Sources */ = {isa = PBXBuildFile; fileRef = F5F552E0D2CF51B2AFD8BA98 /* SlackMessageFormatter.swift */; };
+		98DBBB98A0440C3227CB810A /* SlackWire.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5B534D7B378DD1EF7271148B /* SlackWire.swift */; };
+		1A2C4E0DE2019B9C952B0994 /* SlackWire.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5B534D7B378DD1EF7271148B /* SlackWire.swift */; };
+		24BB7527B7E02EC73F1CBC77 /* MainRail.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4656813514DBDF48947BFE68 /* MainRail.swift */; };
+		1D14FD566B8B672C8D926404 /* TasksPanel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 87A0E6F42238F21B4F73315D /* TasksPanel.swift */; };
+		9F6DC60E966324F44F584992 /* IntegrationsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7137DCBB7D172A1E72449F68 /* IntegrationsView.swift */; };
+		15A1DFE8DC62D3EDE7BC71A4 /* IntegrationCard.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7956347A9CF0AA78A0141B25 /* IntegrationCard.swift */; };
+		A3823D521BE680FE551EC07D /* SlackIntegrationCard.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9D6103312FA422F3EDEAE453 /* SlackIntegrationCard.swift */; };
+		B743AC89D9FF3CD7E436388E /* SlackWebAPIClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = 678954911EAC3ED27A34CE73 /* SlackWebAPIClient.swift */; };
+		B958DBD7086D6BBDF76C9F65 /* SlackShareSessionTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 20B242D5BAEEEC50EA1B502E /* SlackShareSessionTests.swift */; };
+		FE7281DCDE6B45D149DACC51 /* SlackWireTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 219AE9B38792C94056502081 /* SlackWireTests.swift */; };
+		BC429136E64D95AA1BF1D2A3 /* BoardEditorSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = D3DFED91BD2205965EAD410F /* BoardEditorSheet.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -286,6 +337,43 @@
 		FE67AC16A48CA52902BACF0B /* NotchInteractor.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = NotchInteractor.swift; sourceTree = "<group>"; };
 		FEC2FCDF6A5DD680D5C124BD /* AppleSpeechRecognizer.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = AppleSpeechRecognizer.swift; sourceTree = "<group>"; };
 		FF67E1BB93D82D95604A5951 /* AppleSpeechRecognizer.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = AppleSpeechRecognizer.swift; sourceTree = "<group>"; };
+		90988BE84C87864CC06E9C20 /* WorkStore.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = WorkStore.swift; sourceTree = "<group>"; };
+		D2ADCCDAA51732855AC5BFA0 /* LibsqlWorkStore.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = LibsqlWorkStore.swift; sourceTree = "<group>"; };
+		D9CF180FE3F131EC9B4302A9 /* StorageSettingsView.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = StorageSettingsView.swift; sourceTree = "<group>"; };
+		96E4577026D6030AAA80D565 /* WorkStoreTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = WorkStoreTests.swift; sourceTree = "<group>"; };
+		A6858934CAAAC43274420DBC /* LibsqlWorkStoreTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = LibsqlWorkStoreTests.swift; sourceTree = "<group>"; };
+		F5CDF51EC66433A630D83A84 /* BoardStore.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = BoardStore.swift; sourceTree = "<group>"; };
+		36E40D1889694E05CA184DC7 /* BoardSession.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = BoardSession.swift; sourceTree = "<group>"; };
+		3EB7A032EF125A116424D989 /* ChatHistoryStore.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = ChatHistoryStore.swift; sourceTree = "<group>"; };
+		D11A756D5844D84F322EB071 /* ChatHistorySession.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = ChatHistorySession.swift; sourceTree = "<group>"; };
+		3CE82559F2A54FD83BF053D2 /* MainSection.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = MainSection.swift; sourceTree = "<group>"; };
+		03DCB7A4157412AE2B2ACFE5 /* MainWindowController.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = MainWindowController.swift; sourceTree = "<group>"; };
+		75E017A4F2C4127F892D013A /* MainView.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = MainView.swift; sourceTree = "<group>"; };
+		5AD6889449CAE011ABB8D16D /* ChatHistoryView.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = ChatHistoryView.swift; sourceTree = "<group>"; };
+		856DE71DC2377814A5C676BD /* BoardCardView.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = BoardCardView.swift; sourceTree = "<group>"; };
+		556E9E5830FB24323F515FA8 /* BoardColumnView.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = BoardColumnView.swift; sourceTree = "<group>"; };
+		5A28407FABFFEB2F04799124 /* BoardSupport.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = BoardSupport.swift; sourceTree = "<group>"; };
+		A53E6D5EA8DDF82BBF6AF274 /* BoardView.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = BoardView.swift; sourceTree = "<group>"; };
+		E34E20663B7D6B751375C5FD /* CardEditorSheet.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = CardEditorSheet.swift; sourceTree = "<group>"; };
+		B46DD67126D0A86E2282FCA5 /* ColumnSettingsPopover.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = ColumnSettingsPopover.swift; sourceTree = "<group>"; };
+		46CD7E60CF8C5F6FA20C0A33 /* BoardSessionTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = BoardSessionTests.swift; sourceTree = "<group>"; };
+		EB28B194F9CAEEEEEA13FAF6 /* ChatHistorySessionTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = ChatHistorySessionTests.swift; sourceTree = "<group>"; };
+		E9DF8648DA884CE04200C0D0 /* LibsqlBoardHistoryTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = LibsqlBoardHistoryTests.swift; sourceTree = "<group>"; };
+		9B97DE5C898F1840439C6738 /* MainSectionTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = MainSectionTests.swift; sourceTree = "<group>"; };
+		C8F1ECCA8B5FAEAC8C8D470D /* BoardLens.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = BoardLens.swift; sourceTree = "<group>"; };
+		094B4A54FB3D8563EBF9A006 /* SlackPort.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = SlackPort.swift; sourceTree = "<group>"; };
+		435C23BDFFF8C469CAEB4C14 /* SlackShareSession.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = SlackShareSession.swift; sourceTree = "<group>"; };
+		F5F552E0D2CF51B2AFD8BA98 /* SlackMessageFormatter.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = SlackMessageFormatter.swift; sourceTree = "<group>"; };
+		5B534D7B378DD1EF7271148B /* SlackWire.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = SlackWire.swift; sourceTree = "<group>"; };
+		4656813514DBDF48947BFE68 /* MainRail.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = MainRail.swift; sourceTree = "<group>"; };
+		87A0E6F42238F21B4F73315D /* TasksPanel.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = TasksPanel.swift; sourceTree = "<group>"; };
+		7137DCBB7D172A1E72449F68 /* IntegrationsView.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = IntegrationsView.swift; sourceTree = "<group>"; };
+		7956347A9CF0AA78A0141B25 /* IntegrationCard.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = IntegrationCard.swift; sourceTree = "<group>"; };
+		9D6103312FA422F3EDEAE453 /* SlackIntegrationCard.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = SlackIntegrationCard.swift; sourceTree = "<group>"; };
+		678954911EAC3ED27A34CE73 /* SlackWebAPIClient.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = SlackWebAPIClient.swift; sourceTree = "<group>"; };
+		20B242D5BAEEEC50EA1B502E /* SlackShareSessionTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = SlackShareSessionTests.swift; sourceTree = "<group>"; };
+		219AE9B38792C94056502081 /* SlackWireTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = SlackWireTests.swift; sourceTree = "<group>"; };
+		D3DFED91BD2205965EAD410F /* BoardEditorSheet.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = BoardEditorSheet.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -293,6 +381,7 @@
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				13AAC42E8693D177943BE545 /* Libsql in Frameworks */,
 				A0F496F66D0D51E0EE3C2E0A /* Cocoa.framework in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
@@ -301,6 +390,7 @@
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				B8508E93AAE5E2DCFB4593EE /* Libsql in Frameworks */,
 				E8574EB399BE8888EBA89567 /* Cocoa.framework in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
@@ -356,6 +446,7 @@
 		32094C2561114B8C87EE7550 /* Window */ = {
 			isa = PBXGroup;
 			children = (
+				03DCB7A4157412AE2B2ACFE5 /* MainWindowController.swift */,
 				DBABE36C8BBA7BF396FDD194 /* ModifierKeyMonitor.swift */,
 				D2AA6BE64C3CB7392305EB25 /* NSEventDismissalMonitor.swift */,
 				2792228273B589C801D7FD94 /* NotchHostingView.swift */,
@@ -372,6 +463,10 @@
 		588871D38EE75036C359EA2A /* Views */ = {
 			isa = PBXGroup;
 			children = (
+				83EF4F2674284F40009471BA /* Integrations */,
+				2BE15EC0245B7F8C85822824 /* Main */,
+				FC8EBD681032A0E889AAC858 /* History */,
+				59F0558D48191E8ECBAFE1B8 /* Board */,
 				8BE6B26476EA78B68FBA5505 /* ChatModule.swift */,
 				4943999FC885DD709855A3DC /* CollapsedNotchView.swift */,
 				1B85401ADB3509F0D3C1B95A /* ExpandedNotchView.swift */,
@@ -415,6 +510,7 @@
 		8E9749E0BE41AABE347A5D5D /* Settings */ = {
 			isa = PBXGroup;
 			children = (
+				D9CF180FE3F131EC9B4302A9 /* StorageSettingsView.swift */,
 				F46E1D179302CD5F4DA3B850 /* AISettingsTab.swift */,
 				4284993A455FC3FCAC3F6351 /* AboutTab.swift */,
 				4409396F991E627986E9242D /* FeaturesTab.swift */,
@@ -431,6 +527,7 @@
 		9886C82A461ED2548251930B /* Freya */ = {
 			isa = PBXGroup;
 			children = (
+				D2D60E94F251BEFDC8E1126C /* Integrations */,
 				F1950C0D577B14BF0E205F5A /* App */,
 				ECE63C5F60EB0299F888A320 /* Assistant */,
 				A88042D410F7AA80E99F861F /* Models */,
@@ -446,6 +543,14 @@
 		A791CFCD00C8657088547FDB /* Tests */ = {
 			isa = PBXGroup;
 			children = (
+				219AE9B38792C94056502081 /* SlackWireTests.swift */,
+				20B242D5BAEEEC50EA1B502E /* SlackShareSessionTests.swift */,
+				9B97DE5C898F1840439C6738 /* MainSectionTests.swift */,
+				E9DF8648DA884CE04200C0D0 /* LibsqlBoardHistoryTests.swift */,
+				EB28B194F9CAEEEEEA13FAF6 /* ChatHistorySessionTests.swift */,
+				46CD7E60CF8C5F6FA20C0A33 /* BoardSessionTests.swift */,
+				A6858934CAAAC43274420DBC /* LibsqlWorkStoreTests.swift */,
+				96E4577026D6030AAA80D565 /* WorkStoreTests.swift */,
 				FE2B846E9339C62E491854A5 /* ChatSessionTests.swift */,
 				CA24B8F51E94B53D54937570 /* ConversationSessionTests.swift */,
 				6184BB0C844D9F44D31C4977 /* DictationSessionTests.swift */,
@@ -463,6 +568,17 @@
 		A88042D410F7AA80E99F861F /* Models */ = {
 			isa = PBXGroup;
 			children = (
+				5B534D7B378DD1EF7271148B /* SlackWire.swift */,
+				F5F552E0D2CF51B2AFD8BA98 /* SlackMessageFormatter.swift */,
+				435C23BDFFF8C469CAEB4C14 /* SlackShareSession.swift */,
+				094B4A54FB3D8563EBF9A006 /* SlackPort.swift */,
+				C8F1ECCA8B5FAEAC8C8D470D /* BoardLens.swift */,
+				3CE82559F2A54FD83BF053D2 /* MainSection.swift */,
+				D11A756D5844D84F322EB071 /* ChatHistorySession.swift */,
+				3EB7A032EF125A116424D989 /* ChatHistoryStore.swift */,
+				36E40D1889694E05CA184DC7 /* BoardSession.swift */,
+				F5CDF51EC66433A630D83A84 /* BoardStore.swift */,
+				90988BE84C87864CC06E9C20 /* WorkStore.swift */,
 				A42D6AF20F39A5CFD2624E71 /* AppSettings.swift */,
 				4599D8567A2B87652287807F /* ChatSession.swift */,
 				1F6C9A0AFFD3CE46238A8390 /* ConversationSession.swift */,
@@ -499,6 +615,7 @@
 		C38CF968E3383BFB31D569EB /* Storage */ = {
 			isa = PBXGroup;
 			children = (
+				D2ADCCDAA51732855AC5BFA0 /* LibsqlWorkStore.swift */,
 				26989CA2B185C0E7FFFD7FBC /* KeychainSecretStore.swift */,
 				25B70E69DE64B4DFF3483654 /* UserDefaultsPreferencesStore.swift */,
 			);
@@ -559,6 +676,61 @@
 			path = App;
 			sourceTree = "<group>";
 		};
+		59F0558D48191E8ECBAFE1B8 /* Board */ = {
+			isa = PBXGroup;
+			children = (
+				D3DFED91BD2205965EAD410F /* BoardEditorSheet.swift */,
+				856DE71DC2377814A5C676BD /* BoardCardView.swift */,
+				556E9E5830FB24323F515FA8 /* BoardColumnView.swift */,
+				5A28407FABFFEB2F04799124 /* BoardSupport.swift */,
+				A53E6D5EA8DDF82BBF6AF274 /* BoardView.swift */,
+				E34E20663B7D6B751375C5FD /* CardEditorSheet.swift */,
+				B46DD67126D0A86E2282FCA5 /* ColumnSettingsPopover.swift */,
+			);
+			name = Board;
+			path = Board;
+			sourceTree = "<group>";
+		};
+		FC8EBD681032A0E889AAC858 /* History */ = {
+			isa = PBXGroup;
+			children = (
+				5AD6889449CAE011ABB8D16D /* ChatHistoryView.swift */,
+			);
+			name = History;
+			path = History;
+			sourceTree = "<group>";
+		};
+		2BE15EC0245B7F8C85822824 /* Main */ = {
+			isa = PBXGroup;
+			children = (
+				87A0E6F42238F21B4F73315D /* TasksPanel.swift */,
+				4656813514DBDF48947BFE68 /* MainRail.swift */,
+				75E017A4F2C4127F892D013A /* MainView.swift */,
+			);
+			name = Main;
+			path = Main;
+			sourceTree = "<group>";
+		};
+		83EF4F2674284F40009471BA /* Integrations */ = {
+			isa = PBXGroup;
+			children = (
+				7137DCBB7D172A1E72449F68 /* IntegrationsView.swift */,
+				7956347A9CF0AA78A0141B25 /* IntegrationCard.swift */,
+				9D6103312FA422F3EDEAE453 /* SlackIntegrationCard.swift */,
+			);
+			name = Integrations;
+			path = Integrations;
+			sourceTree = "<group>";
+		};
+		D2D60E94F251BEFDC8E1126C /* Integrations */ = {
+			isa = PBXGroup;
+			children = (
+				678954911EAC3ED27A34CE73 /* SlackWebAPIClient.swift */,
+			);
+			name = Integrations;
+			path = Integrations;
+			sourceTree = "<group>";
+		};
 /* End PBXGroup section */
 
 /* Begin PBXNativeTarget section */
@@ -573,6 +745,9 @@
 			buildRules = (
 			);
 			dependencies = (
+			);
+			packageProductDependencies = (
+				80B2C8120428C0BBA4FDFDD1 /* Libsql */,
 			);
 			name = Freya;
 			productName = Freya;
@@ -590,6 +765,9 @@
 			buildRules = (
 			);
 			dependencies = (
+			);
+			packageProductDependencies = (
+				A286322FE04BB31EAD5F0031 /* Libsql */,
 			);
 			name = FreyaTests;
 			productName = FreyaTests;
@@ -617,6 +795,9 @@
 			minimizedProjectReferenceProxies = 0;
 			preferredProjectObjectVersion = 100;
 			productRefGroup = D320EC857499AD8B1CF023C2 /* Products */;
+			packageReferences = (
+				2C92C8CE5F9A77446611EEE0 /* XCRemoteSwiftPackageReference "libsql-swift" */,
+			);
 			projectDirPath = "";
 			projectRoot = "";
 			targets = (
@@ -650,6 +831,35 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				BC429136E64D95AA1BF1D2A3 /* BoardEditorSheet.swift in Sources */,
+				ADA64842EC42F7DC85AF2177 /* BoardLens.swift in Sources */,
+				DAB1938768F5BF231F417855 /* SlackPort.swift in Sources */,
+				CBEB41726F7A73DB2A307230 /* SlackShareSession.swift in Sources */,
+				7FD1A2D4F47C7FCA03E8292D /* SlackMessageFormatter.swift in Sources */,
+				98DBBB98A0440C3227CB810A /* SlackWire.swift in Sources */,
+				24BB7527B7E02EC73F1CBC77 /* MainRail.swift in Sources */,
+				1D14FD566B8B672C8D926404 /* TasksPanel.swift in Sources */,
+				9F6DC60E966324F44F584992 /* IntegrationsView.swift in Sources */,
+				15A1DFE8DC62D3EDE7BC71A4 /* IntegrationCard.swift in Sources */,
+				A3823D521BE680FE551EC07D /* SlackIntegrationCard.swift in Sources */,
+				B743AC89D9FF3CD7E436388E /* SlackWebAPIClient.swift in Sources */,
+				A920F4392C3871BAA00AFFD8 /* BoardStore.swift in Sources */,
+				1D31EC4E10C709A5C3E8F2D4 /* BoardSession.swift in Sources */,
+				C06147D7F23A09CF004EFE2F /* ChatHistoryStore.swift in Sources */,
+				DE72C640C4D85E01AB22EC0B /* ChatHistorySession.swift in Sources */,
+				F46900F8EBAE48EFF786C9F6 /* MainSection.swift in Sources */,
+				DE3E5764C6A6C6878DB44AA0 /* MainWindowController.swift in Sources */,
+				7F7C31D1E56A13A47043C2A8 /* MainView.swift in Sources */,
+				674F4639D90F42A886E681E3 /* ChatHistoryView.swift in Sources */,
+				B9FADA706F2C3F311EC96DA8 /* BoardCardView.swift in Sources */,
+				ABB3F42EF30D53601A7503F3 /* BoardColumnView.swift in Sources */,
+				74CFFFA68D3A5B22E2A7AF2E /* BoardSupport.swift in Sources */,
+				04D600631D73D058EAAE6911 /* BoardView.swift in Sources */,
+				495AEC2F1E27568A7CCAAFBF /* CardEditorSheet.swift in Sources */,
+				FB441BD32931361472427A60 /* ColumnSettingsPopover.swift in Sources */,
+				10A14783C7B61549928540E1 /* StorageSettingsView.swift in Sources */,
+				1E8514B22632D7A3787C20C0 /* LibsqlWorkStore.swift in Sources */,
+				78DC91FE23EDE2573827A4D8 /* WorkStore.swift in Sources */,
 				2DAD3729A4F995A7B1075A87 /* AppDelegate.swift in Sources */,
 				386CFC0F304A46537921BE70 /* DebugOptions.swift in Sources */,
 				32320D0B3ABF20C61E57A1B2 /* FreyaApp.swift in Sources */,
@@ -715,6 +925,26 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				B1CEB24D29EF94E94F31491B /* BoardLens.swift in Sources */,
+				157154F79B55DBF75B50D2AC /* SlackPort.swift in Sources */,
+				71B3AD2E00271133E19D23D9 /* SlackShareSession.swift in Sources */,
+				502E3AEA0C59A61865907EBC /* SlackMessageFormatter.swift in Sources */,
+				1A2C4E0DE2019B9C952B0994 /* SlackWire.swift in Sources */,
+				B958DBD7086D6BBDF76C9F65 /* SlackShareSessionTests.swift in Sources */,
+				FE7281DCDE6B45D149DACC51 /* SlackWireTests.swift in Sources */,
+				6B4DF5F23B33060F9604B01E /* BoardStore.swift in Sources */,
+				A1A2E5A2064F1790085329D6 /* BoardSession.swift in Sources */,
+				06F2397210859DA1E1BB4B70 /* ChatHistoryStore.swift in Sources */,
+				0D291219C9B2907BAF588029 /* ChatHistorySession.swift in Sources */,
+				B30E7E2E839E6F5358E20DB1 /* MainSection.swift in Sources */,
+				85CB37B28B16986E38B49B2E /* BoardSessionTests.swift in Sources */,
+				5463B4F9CB2EDE6FA3652717 /* ChatHistorySessionTests.swift in Sources */,
+				FCDF98602D28F6E18B135821 /* LibsqlBoardHistoryTests.swift in Sources */,
+				308CC959CF773EB7768CB5F1 /* MainSectionTests.swift in Sources */,
+				D43AD332FF6047D90B58DDC8 /* LibsqlWorkStoreTests.swift in Sources */,
+				45242CD6A3554CABCFE85485 /* WorkStoreTests.swift in Sources */,
+				A16B92DA673D7DF22A644B55 /* LibsqlWorkStore.swift in Sources */,
+				1E77F5A1D9F34EBA2666D6F7 /* WorkStore.swift in Sources */,
 				6F5B7814F7A1F3EB3792E3AA /* ChatSessionTests.swift in Sources */,
 				89A10D25AE75B991109117EC /* ConversationSessionTests.swift in Sources */,
 				CF7B776DB6986D3D536AD747 /* DictationSessionTests.swift in Sources */,
@@ -1006,6 +1236,30 @@
 			defaultConfigurationName = Release;
 		};
 /* End XCConfigurationList section */
+
+/* Begin XCRemoteSwiftPackageReference section */
+		2C92C8CE5F9A77446611EEE0 /* XCRemoteSwiftPackageReference "libsql-swift" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/tursodatabase/libsql-swift";
+			requirement = {
+				kind = exactVersion;
+				version = 0.3.2;
+			};
+		};
+/* End XCRemoteSwiftPackageReference section */
+
+/* Begin XCSwiftPackageProductDependency section */
+		80B2C8120428C0BBA4FDFDD1 /* Libsql */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 2C92C8CE5F9A77446611EEE0 /* XCRemoteSwiftPackageReference "libsql-swift" */;
+			productName = Libsql;
+		};
+		A286322FE04BB31EAD5F0031 /* Libsql */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 2C92C8CE5F9A77446611EEE0 /* XCRemoteSwiftPackageReference "libsql-swift" */;
+			productName = Libsql;
+		};
+/* End XCSwiftPackageProductDependency section */
 	};
 	rootObject = 3825B739DF266AF085448421 /* Project object */;
 }

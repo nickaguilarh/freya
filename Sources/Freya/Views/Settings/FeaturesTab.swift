@@ -6,6 +6,10 @@ struct FeaturesTab: View {
 
     var body: some View {
         Form {
+            Section("Main window") {
+                flag("Open the main window", "Show the board and chat history on launch and on reopen. Off opens the settings.", \.features.mainWindow)
+            }
+
             Section("Notch") {
                 flag("Expand on hover", "Hovering the notch opens it. A click always does.", \.features.hoverToExpand)
                 flag("Collapse automatically", "Close the notch shortly after the pointer leaves.", \.features.autoCollapse)
