@@ -34,18 +34,28 @@ jobs:
       - name: Unit tests
         run: |
           mkdir -p build
-          set -o pipefail
+          set +e
           xcodebuild test \
             -project Freya.xcodeproj \
             -scheme Freya \
-            -destination 'platform=macOS' \
+            -destination 'platform=macOS,arch=arm64' \
             -derivedDataPath build \
-            | tee build/test.log | tail -n 40
+            > build/test.log 2>&1
+          status=$?
+          # Keep the job log short: compiler errors and the result only. The full log is an artifact.
+          grep -E "error:|\*\* TEST" build/test.log || true
+          exit $status
+      - name: Upload the test log
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-log
+          path: build/test.log
       - name: Release build compiles
         run: |
           xcodebuild build \
             -project Freya.xcodeproj \
             -scheme Freya \
             -configuration Release \
-            -destination 'platform=macOS' \
+            -destination 'platform=macOS,arch=arm64' \
             -derivedDataPath build
