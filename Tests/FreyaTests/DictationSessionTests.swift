@@ -1,5 +1,4 @@
 import XCTest
-@testable import Freya
 
 @MainActor
 private final class FakeRecognizer: SpeechRecognizing {
