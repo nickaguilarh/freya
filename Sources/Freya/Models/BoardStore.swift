@@ -6,10 +6,34 @@ struct Board: Codable, Equatable, Identifiable, Sendable {
     var title: String
     /// `#RRGGBB`, or `nil` for the default tint.
     var colorHex: String?
-    /// Order in the panel, 0-based.
+    /// Order among the siblings (boards with the same `parentID`), 0-based.
     var position: Int
+    /// The board this one is nested under (`IDBi` > `id-backend`); `nil` for a top-level board.
+    var parentID: UUID?
     var createdAt: Date
     var updatedAt: Date
+
+    init(id: UUID, title: String, colorHex: String?, position: Int, parentID: UUID? = nil, createdAt: Date, updatedAt: Date) {
+        self.id = id
+        self.title = title
+        self.colorHex = colorHex
+        self.position = position
+        self.parentID = parentID
+        self.createdAt = createdAt
+        self.updatedAt = updatedAt
+    }
+
+    /// Old saved data has no `parentID`: it loads as a top-level board.
+    init(from decoder: Decoder) throws {
+        let values = try decoder.container(keyedBy: CodingKeys.self)
+        id = try values.decode(UUID.self, forKey: .id)
+        title = try values.decode(String.self, forKey: .title)
+        colorHex = try values.decodeIfPresent(String.self, forKey: .colorHex)
+        position = try values.decodeIfPresent(Int.self, forKey: .position) ?? 0
+        parentID = try values.decodeIfPresent(UUID.self, forKey: .parentID)
+        createdAt = try values.decode(Date.self, forKey: .createdAt)
+        updatedAt = try values.decode(Date.self, forKey: .updatedAt)
+    }
 }
 
 /// A column of the kanban board. Users add, rename, recolor, reorder and delete them.
@@ -46,10 +70,10 @@ struct BoardCard: Codable, Equatable, Identifiable, Sendable {
 
 /// Port: persistence of the kanban board. Separate from `WorkStore` (interfaces stay small).
 protocol BoardStore: AnyObject, Sendable {
-    /// Ordered by `position`.
+    /// Ordered by `position` (positions are per parent, see `Board.parentID`).
     func boards() async throws -> [Board]
     func save(_ board: Board) async throws
-    /// Also deletes the board's columns and their cards.
+    /// Also deletes the board's columns and their cards. Sub-boards are not touched: `BoardSession` deletes them one by one.
     func deleteBoard(id: UUID) async throws
 
     /// All boards' columns, ordered by `boardID`, then `position`.

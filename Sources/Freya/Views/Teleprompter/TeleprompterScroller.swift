@@ -39,8 +39,6 @@ struct TeleprompterScroller: NSViewRepresentable {
         var onOffsetChange: ((CGFloat) -> Void)?
         var onFinished: (() -> Void)?
 
-        /// Blank space above the first line, so it isn't under the top fade.
-        private static let insetTop: CGFloat = 14
         /// Layers taller than this risk exceeding the GPU texture limit (at 2x), so long scripts are
         /// split into several.
         private static let maxChunkHeight: CGFloat = 2400
@@ -49,10 +47,13 @@ struct TeleprompterScroller: NSViewRepresentable {
             let text: String
             let fontSize: CGFloat
             let width: CGFloat
+            let height: CGFloat
         }
 
         private let scrollLayer = CALayer()
         private let fadeMask = CAGradientLayer()
+        /// Blank space above the first line so that it starts on the reading line.
+        private var insetTop: CGFloat = 0
 
         private var builtLayout: Layout?
         private var wantedLayout: Layout?
@@ -65,8 +66,8 @@ struct TeleprompterScroller: NSViewRepresentable {
         private var speed: CGFloat = 0
         private var animationID = 0
 
-        /// How far the text can scroll: until the last line reaches the top.
-        private var maxOffset: CGFloat { max(contentHeight - lineHeight, 0) }
+        /// How far the text can scroll: until the last line reaches the reading line.
+        private var maxOffset: CGFloat { CGFloat(TeleprompterGeometry.maxOffset(contentHeight: contentHeight, lineHeight: lineHeight)) }
 
         override init(frame frameRect: NSRect) {
             super.init(frame: frameRect)
@@ -77,9 +78,9 @@ struct TeleprompterScroller: NSViewRepresentable {
             scrollLayer.anchorPoint = CGPoint(x: 0, y: 1)
             layer?.addSublayer(scrollLayer)
 
-            // Fade the lines in and out at the edges, as a real teleprompter does.
+            // Fade the lines in and out at both edges, as a real teleprompter does.
             fadeMask.colors = [NSColor.clear.cgColor, NSColor.black.cgColor, NSColor.black.cgColor, NSColor.clear.cgColor]
-            fadeMask.locations = [0, 0.07, 0.8, 1]
+            fadeMask.locations = [0, 0.18, 0.82, 1]
             fadeMask.startPoint = CGPoint(x: 0.5, y: 1)
             fadeMask.endPoint = CGPoint(x: 0.5, y: 0)
             layer?.mask = fadeMask
@@ -102,7 +103,7 @@ struct TeleprompterScroller: NSViewRepresentable {
                 offset = 0
                 restartAnimationIfNeeded()
             }
-            wantedLayout = Layout(text: text, fontSize: fontSize, width: bounds.width.rounded())
+            wantedLayout = Layout(text: text, fontSize: fontSize, width: bounds.width.rounded(), height: bounds.height.rounded())
             setAccessibilityValue(text)
             rebuildIfNeeded()
         }
@@ -131,7 +132,7 @@ struct TeleprompterScroller: NSViewRepresentable {
                 fadeMask.frame = bounds
                 scrollLayer.position = CGPoint(x: 0, y: bounds.height)
             }
-            wantedLayout = wantedLayout.map { Layout(text: $0.text, fontSize: $0.fontSize, width: bounds.width.rounded()) }
+            wantedLayout = wantedLayout.map { Layout(text: $0.text, fontSize: $0.fontSize, width: bounds.width.rounded(), height: bounds.height.rounded()) }
             rebuildIfNeeded()
         }
 
@@ -142,7 +143,7 @@ struct TeleprompterScroller: NSViewRepresentable {
         // MARK: Layout (TextKit)
 
         private func rebuildIfNeeded() {
-            guard let wanted = wantedLayout, wanted.width > 0, wanted != builtLayout else { return }
+            guard let wanted = wantedLayout, wanted.width > 0, wanted.height > 0, wanted != builtLayout else { return }
             builtLayout = wanted
 
             let wasPlaying = playing
@@ -174,36 +175,58 @@ struct TeleprompterScroller: NSViewRepresentable {
             lineHeight = manager.defaultLineHeight(for: font) + paragraph.lineSpacing
 
             // Group whole lines into chunks, each its own text layer.
-            struct Chunk { var range: NSRange; var top: CGFloat; var bottom: CGFloat }
+            struct Chunk { var range: NSRange; var glyphs: NSRange; var top: CGFloat; var bottom: CGFloat }
             var chunks: [Chunk] = []
             manager.enumerateLineFragments(forGlyphRange: NSRange(location: 0, length: manager.numberOfGlyphs)) { rect, _, _, glyphRange, _ in
                 let characters = manager.characterRange(forGlyphRange: glyphRange, actualGlyphRange: nil)
                 if var current = chunks.last, rect.maxY - current.top <= Self.maxChunkHeight {
                     current.range = NSUnionRange(current.range, characters)
+                    current.glyphs = NSUnionRange(current.glyphs, glyphRange)
                     current.bottom = rect.maxY
                     chunks[chunks.count - 1] = current
                 } else {
-                    chunks.append(Chunk(range: characters, top: rect.minY, bottom: rect.maxY))
+                    chunks.append(Chunk(range: characters, glyphs: glyphRange, top: rect.minY, bottom: rect.maxY))
                 }
             }
 
-            let totalHeight = Self.insetTop + contentHeight
+            insetTop = CGFloat(TeleprompterGeometry.topPadding(viewportHeight: layout.height, lineHeight: lineHeight))
+            let totalHeight = insetTop + contentHeight
             let scale = window?.backingScaleFactor ?? NSScreen.main?.backingScaleFactor ?? 2
             withoutActions {
                 scrollLayer.bounds = CGRect(x: 0, y: 0, width: layout.width, height: totalHeight)
                 scrollLayer.position = CGPoint(x: 0, y: bounds.height)
                 for chunk in chunks {
-                    let text = CATextLayer()
-                    text.string = storage.attributedSubstring(from: chunk.range)
-                    text.isWrapped = true
-                    text.alignmentMode = .center
+                    // Drawn with the same TextKit layout that measured the lines, so the line pitch matches
+                    // `lineHeight` (a CATextLayer spaces the lines differently and drifts off the reading line).
+                    let text = CALayer()
+                    text.contents = Self.render(chunk.glyphs, top: chunk.top, bottom: chunk.bottom,
+                                                manager: manager, width: layout.width, scale: scale)
                     text.contentsScale = scale
                     // Layer coordinates have their origin at the bottom; chunk.top counts from the top.
-                    text.frame = CGRect(x: 0, y: totalHeight - Self.insetTop - chunk.bottom,
+                    text.frame = CGRect(x: 0, y: totalHeight - insetTop - chunk.bottom,
                                         width: layout.width, height: ceil(chunk.bottom - chunk.top))
                     scrollLayer.addSublayer(text)
                 }
             }
+        }
+
+        /// Draws a run of whole lines into an image, laid out by `manager`.
+        private static func render(_ glyphs: NSRange, top: CGFloat, bottom: CGFloat,
+                                   manager: NSLayoutManager, width: CGFloat, scale: CGFloat) -> CGImage? {
+            let height = ceil(bottom - top)
+            let pixelsWide = Int((width * scale).rounded(.up)), pixelsHigh = Int((height * scale).rounded(.up))
+            guard pixelsWide > 0, pixelsHigh > 0,
+                  let context = CGContext(data: nil, width: pixelsWide, height: pixelsHigh, bitsPerComponent: 8, bytesPerRow: 0,
+                                          space: CGColorSpace(name: CGColorSpace.sRGB) ?? CGColorSpaceCreateDeviceRGB(),
+                                          bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return nil }
+            // TextKit draws top-down: flip, then scale points to pixels.
+            context.translateBy(x: 0, y: CGFloat(pixelsHigh))
+            context.scaleBy(x: scale, y: -scale)
+            NSGraphicsContext.saveGraphicsState()
+            NSGraphicsContext.current = NSGraphicsContext(cgContext: context, flipped: true)
+            manager.drawGlyphs(forGlyphRange: glyphs, at: CGPoint(x: 0, y: -top))
+            NSGraphicsContext.restoreGraphicsState()
+            return context.makeImage()
         }
 
         /// The script's Markdown as styled text: bold and italic change the font, code is monospaced.

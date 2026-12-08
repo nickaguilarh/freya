@@ -1,3 +1,4 @@
+// swiftlint:disable file_length
 import Foundation
 import Libsql
 
@@ -12,8 +13,8 @@ struct WorkStoreError: LocalizedError {
 /// writes go to Turso, and `sync()` is called explicitly (on open and after each write) instead of polling.
 /// A sync that fails after a write never loses the write: the error is remembered and `checkConnection()`
 /// reports it. The SDK classes are not `Sendable`, so they are only touched from inside this actor.
-actor LibsqlWorkStore: WorkStore, BoardStore, ChatHistoryStore {
-    static let schemaVersion = 3
+actor LibsqlWorkStore: WorkStore, BoardStore, ChatHistoryStore, ChecklistStore {
+    static let schemaVersion = 5
 
     static var defaultPath: URL {
         let base = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
@@ -83,6 +84,8 @@ actor LibsqlWorkStore: WorkStore, BoardStore, ChatHistoryStore {
                 case 0: try transaction.executeBatch(LibsqlSchema.v1)
                 case 1: try transaction.executeBatch(LibsqlSchema.v2)
                 case 2: try migrateV3(transaction)
+                case 3: try transaction.executeBatch(LibsqlSchema.v4)
+                case 4: try transaction.executeBatch(LibsqlSchema.v5)
                 default: throw WorkStoreError(message: "No migration from schema v\(version).")
                 }
                 version += 1
@@ -203,26 +206,31 @@ actor LibsqlWorkStore: WorkStore, BoardStore, ChatHistoryStore {
 
     func boards() async throws -> [Board] {
         let rows = try open().connection.query("""
-            SELECT id, title, color_hex, position, created_at, updated_at FROM boards ORDER BY position ASC, id
+            SELECT id, title, color_hex, position, created_at, updated_at, parent_id FROM boards ORDER BY position ASC, id
             """)
         return try rows.map { row in
             Board(id: try uuid(row, 0), title: try row.getString(1), colorHex: try optionalString(row, 2),
-                  position: try row.getInt(3), createdAt: try date(row, 4), updatedAt: try date(row, 5))
+                  position: try row.getInt(3), parentID: try optionalString(row, 6).flatMap { UUID(uuidString: $0) },
+                  createdAt: try date(row, 4), updatedAt: try date(row, 5))
         }
     }
 
     func save(_ board: Board) async throws {
         try write("""
-            INSERT INTO boards (id, title, color_hex, position, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)
+            INSERT INTO boards (id, title, color_hex, position, created_at, updated_at, parent_id) VALUES (?, ?, ?, ?, ?, ?, ?)
             ON CONFLICT(id) DO UPDATE SET title = excluded.title, color_hex = excluded.color_hex,
-                position = excluded.position, updated_at = excluded.updated_at
+                position = excluded.position, updated_at = excluded.updated_at, parent_id = excluded.parent_id
             """,
             [board.id.uuidString, board.title, optionalValue(board.colorHex), board.position,
-             text(board.createdAt), text(board.updatedAt)])
+             text(board.createdAt), text(board.updatedAt), optionalValue(board.parentID?.uuidString)])
     }
 
     func deleteBoard(id: UUID) async throws {
         try writeAll([
+            ("""
+                DELETE FROM checklist_items WHERE card_id IN (SELECT id FROM board_cards WHERE column_id IN
+                    (SELECT id FROM board_columns WHERE board_id = ?))
+                """, [id.uuidString]),
             ("DELETE FROM board_cards WHERE column_id IN (SELECT id FROM board_columns WHERE board_id = ?)", [id.uuidString]),
             ("DELETE FROM board_columns WHERE board_id = ?", [id.uuidString]),
             ("DELETE FROM boards WHERE id = ?", [id.uuidString])
@@ -255,6 +263,7 @@ actor LibsqlWorkStore: WorkStore, BoardStore, ChatHistoryStore {
 
     func deleteColumn(id: UUID) async throws {
         try writeAll([
+            ("DELETE FROM checklist_items WHERE card_id IN (SELECT id FROM board_cards WHERE column_id = ?)", [id.uuidString]),
             ("DELETE FROM board_cards WHERE column_id = ?", [id.uuidString]),
             ("DELETE FROM board_columns WHERE id = ?", [id.uuidString])
         ])
@@ -285,7 +294,43 @@ actor LibsqlWorkStore: WorkStore, BoardStore, ChatHistoryStore {
     }
 
     func deleteCard(id: UUID) async throws {
-        try write("DELETE FROM board_cards WHERE id = ?", [id.uuidString])
+        try writeAll([
+            ("DELETE FROM checklist_items WHERE card_id = ?", [id.uuidString]),
+            ("DELETE FROM board_cards WHERE id = ?", [id.uuidString])
+        ])
+    }
+
+    // MARK: - Checklist
+
+    func checklistItems() async throws -> [ChecklistItem] {
+        let rows = try open().connection.query("""
+            SELECT id, card_id, text, is_done, position, created_at, updated_at
+            FROM checklist_items ORDER BY card_id ASC, position ASC, id
+            """)
+        return try rows.map { row in
+            ChecklistItem(id: try uuid(row, 0), cardID: try uuid(row, 1), text: try row.getString(2),
+                          isDone: try row.getInt(3) != 0, position: try row.getInt(4),
+                          createdAt: try date(row, 5), updatedAt: try date(row, 6))
+        }
+    }
+
+    func save(_ item: ChecklistItem) async throws {
+        try write("""
+            INSERT INTO checklist_items (id, card_id, text, is_done, position, created_at, updated_at)
+            VALUES (?, ?, ?, ?, ?, ?, ?)
+            ON CONFLICT(id) DO UPDATE SET card_id = excluded.card_id, text = excluded.text, is_done = excluded.is_done,
+                position = excluded.position, updated_at = excluded.updated_at
+            """,
+            [item.id.uuidString, item.cardID.uuidString, item.text, item.isDone ? 1 : 0, item.position,
+             text(item.createdAt), text(item.updatedAt)])
+    }
+
+    func deleteChecklistItem(id: UUID) async throws {
+        try write("DELETE FROM checklist_items WHERE id = ?", [id.uuidString])
+    }
+
+    func deleteChecklistItems(cardID: UUID) async throws {
+        try write("DELETE FROM checklist_items WHERE card_id = ?", [cardID.uuidString])
     }
 
     // MARK: - Chat history
@@ -408,7 +453,7 @@ actor LibsqlWorkStore: WorkStore, BoardStore, ChatHistoryStore {
 }
 
 /// SQL per schema version.
-private enum LibsqlSchema {
+enum LibsqlSchema {
     static let v1 = """
         CREATE TABLE IF NOT EXISTS work_entries (
             id TEXT PRIMARY KEY,
@@ -496,5 +541,23 @@ private enum LibsqlSchema {
         ALTER TABLE board_columns ADD COLUMN board_id TEXT NOT NULL DEFAULT '';
         CREATE INDEX IF NOT EXISTS idx_boards_position ON boards(position);
         CREATE INDEX IF NOT EXISTS idx_board_columns_board ON board_columns(board_id, position);
+        """
+    /// v4: sub-boards. `parent_id` is nullable, so every existing board stays a top-level board.
+    static let v4 = """
+        ALTER TABLE boards ADD COLUMN parent_id TEXT;
+        CREATE INDEX IF NOT EXISTS idx_boards_parent ON boards(parent_id, position);
+        """
+    /// v5: per-card checklist.
+    static let v5 = """
+        CREATE TABLE IF NOT EXISTS checklist_items (
+            id TEXT PRIMARY KEY,
+            card_id TEXT NOT NULL,
+            text TEXT NOT NULL,
+            is_done INTEGER NOT NULL,
+            position INTEGER NOT NULL,
+            created_at TEXT NOT NULL,
+            updated_at TEXT NOT NULL
+        );
+        CREATE INDEX IF NOT EXISTS idx_checklist_items_card ON checklist_items(card_id, position);
         """
 }

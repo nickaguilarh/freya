@@ -6,10 +6,16 @@ import Foundation
 final class OpenAICompatibleClient: AssistantPort, ModelCatalogPort {
     private let settings: AppSettings
     private let session: URLSession
+    private let tools: (any AIToolRunning)?
 
-    init(settings: AppSettings, session: URLSession? = nil) {
+    /// Most requests one reply may make when the model keeps asking for tools.
+    static let maxToolRounds = 6
+    static let toolLimitNotice = "\n\n(Stopped: too many tool calls in a row.)"
+
+    init(settings: AppSettings, session: URLSession? = nil, tools: (any AIToolRunning)? = nil) {
         self.settings = settings
         self.session = session ?? Self.makeSession()
+        self.tools = tools
     }
 
     /// No cache and no cookies: nothing about the conversation is kept on disk. Short timeouts,
@@ -27,18 +33,14 @@ final class OpenAICompatibleClient: AssistantPort, ModelCatalogPort {
     func reply(to history: [ChatMessage]) -> AsyncThrowingStream<String, Error> {
         let config = settings.assistantConfig
         let token = settings.token()
+        let specs = activeToolSpecs()
 
         return AsyncThrowingStream { continuation in
             let task = Task {
                 do {
-                    let request = try OpenAIWire.makeChatRequest(config: config, token: token, history: history)
-                    if config.stream {
-                        try await self.stream(request, into: continuation)
-                    } else {
-                        let (data, response) = try await self.session.data(for: request)
-                        try Self.check(response, body: data)
-                        continuation.yield(try OpenAIWire.parseCompletion(data))
-                    }
+                    try await self.run(config: config, token: token,
+                                       messages: OpenAIWire.wireMessages(from: history),
+                                       specs: specs, into: continuation)
                     continuation.finish()
                 } catch {
                     continuation.finish(throwing: Self.map(error))
@@ -48,7 +50,55 @@ final class OpenAICompatibleClient: AssistantPort, ModelCatalogPort {
         }
     }
 
-    private func stream(_ request: URLRequest, into continuation: AsyncThrowingStream<String, Error>.Continuation) async throws {
+    /// Tools are offered only when a runner exists, the setting is on and it has something to offer.
+    private func activeToolSpecs() -> [AIToolSpec] {
+        guard let tools, settings.preferences.aiTools.assistantEnabled else { return [] }
+        return tools.tools
+    }
+
+    /// The request loop. Without tools it is one request, as before. With tools: ask, run the calls the
+    /// model made, ask again, up to `maxToolRounds` requests.
+    private func run(config: AssistantRequestConfig, token: String?, messages: [OpenAIWire.WireMessage],
+                     specs: [AIToolSpec], into continuation: AsyncThrowingStream<String, Error>.Continuation) async throws {
+        var messages = messages
+        var specs = specs
+        for round in 0..<(specs.isEmpty ? 1 : Self.maxToolRounds) {
+            try Task.checkCancellation()
+            let turn: OpenAIWire.Turn
+            do {
+                turn = try await perform(config: config, token: token, messages: messages, specs: specs, into: continuation)
+            } catch AssistantError.http(let status, _) where status == 400 && round == 0 && !specs.isEmpty {
+                // The server may not support tools: try once more as a plain chat.
+                specs = []
+                turn = try await perform(config: config, token: token, messages: messages, specs: specs, into: continuation)
+            }
+            guard !turn.toolCalls.isEmpty, let tools, !specs.isEmpty else { return }
+
+            messages.append(.assistantToolCalls(text: turn.text, calls: turn.toolCalls))
+            for call in turn.toolCalls {
+                try Task.checkCancellation()
+                let result = await tools.call(name: call.name, argumentsJSON: call.argumentsJSON)
+                messages.append(.tool(callID: call.id, content: result.isError ? "Error: \(result.text)" : result.text))
+            }
+        }
+        if !specs.isEmpty { continuation.yield(Self.toolLimitNotice) }
+    }
+
+    /// One request. Text is yielded as it arrives; the tool calls come back in the turn.
+    private func perform(config: AssistantRequestConfig, token: String?, messages: [OpenAIWire.WireMessage],
+                         specs: [AIToolSpec], into continuation: AsyncThrowingStream<String, Error>.Continuation) async throws -> OpenAIWire.Turn {
+        let request = try OpenAIWire.makeChatRequest(config: config, token: token, messages: messages, tools: specs)
+        if config.stream {
+            return try await stream(request, into: continuation)
+        }
+        let (data, response) = try await session.data(for: request)
+        try Self.check(response, body: data)
+        let turn = try OpenAIWire.parseTurn(data)
+        if turn.toolCalls.isEmpty || !turn.text.isEmpty { continuation.yield(turn.text) }
+        return turn
+    }
+
+    private func stream(_ request: URLRequest, into continuation: AsyncThrowingStream<String, Error>.Continuation) async throws -> OpenAIWire.Turn {
         let (bytes, response) = try await session.bytes(for: request)
 
         if let http = response as? HTTPURLResponse, !(200..<300).contains(http.statusCode) {
@@ -60,13 +110,22 @@ final class OpenAICompatibleClient: AssistantPort, ModelCatalogPort {
             throw OpenAIWire.httpError(status: http.statusCode, body: body)
         }
 
-        for try await line in bytes.lines {
-            switch OpenAIWire.parseStreamLine(line) {
-            case .delta(let text): continuation.yield(text)
-            case .done: return
-            case .ignore: continue
+        var text = ""
+        var accumulator = OpenAIWire.ToolCallAccumulator()
+        lines: for try await line in bytes.lines {
+            for event in OpenAIWire.parseStreamEvents(line) {
+                switch event {
+                case .delta(let chunk):
+                    text += chunk
+                    continuation.yield(chunk)
+                case .toolCallDelta:
+                    accumulator.add(event)
+                case .done: break lines
+                case .ignore: continue
+                }
             }
         }
+        return OpenAIWire.Turn(text: text, toolCalls: accumulator.calls)
     }
 
     // MARK: ModelCatalogPort

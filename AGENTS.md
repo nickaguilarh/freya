@@ -43,7 +43,11 @@ Known gaps, so you don't copy them: `Preferences` and `AppSettings` use `@Observ
 
 ## Board and chat history (local database)
 
-The kanban board (`BoardStore`: `Board`, `BoardColumn`, `BoardCard`; several boards, each with its own columns) and the chat history (`ChatHistoryStore`: `ConversationRecord`, `StoredMessage`) are **always on** and always stored in the local libSQL file; they are not behind `FeatureFlags.workStore`. `BoardSession` (selected board, search `query`, `BoardLens` views) and `ChatHistorySession` in `Models/` hold the use cases; `BoardView` and `ChatHistoryView` only call them. `LibsqlWorkStore` implements all three ports (schema v3: `boards` table, `board_columns.board_id`). `AppDelegate.stores(settings:debug:)` builds one instance, and `FeatureFlags.workStore` plus the Turso URL and token only decide whether it opens as an embedded replica. The sessions keep the instance they were built with, so a change of Turso settings applies to them at the next launch. Debug runs use `InMemoryBoardStore`, `InMemoryChatHistoryStore` and `InMemoryWorkStore`.
+The kanban board (`BoardStore`: `Board`, `BoardColumn`, `BoardCard`; several boards, each with its own columns) and the chat history (`ChatHistoryStore`: `ConversationRecord`, `StoredMessage`) are **always on** and always stored in the local libSQL file; they are not behind `FeatureFlags.workStore`. `BoardSession` (selected board, search `query`, `BoardLens` views) and `ChatHistorySession` in `Models/` hold the use cases; `BoardView` and `ChatHistoryView` only call them. `LibsqlWorkStore` implements all three ports (schema v5: `boards` table with a nullable `parent_id` for sub-boards, `board_columns.board_id`, `checklist_items`). `AppDelegate.stores(settings:debug:)` builds one instance, and `FeatureFlags.workStore` plus the Turso URL and token only decide whether it opens as an embedded replica. The sessions keep the instance they were built with, so a change of Turso settings applies to them at the next launch. Debug runs use `InMemoryBoardStore`, `InMemoryChatHistoryStore` and `InMemoryWorkStore`.
+
+## Card checklist
+
+Each card has an optional checklist; its progress is done/total. Port `ChecklistStore` (+ `InMemoryChecklistStore`) in `Models/ChecklistStore.swift`, implemented by `LibsqlWorkStore` (table `checklist_items`; deleting a card, column or board also deletes its items in SQL). `BoardSession(store:checklist:)` exposes `allChecklistItems`, `checklist(for:)`, `progress(of:)` and the add/toggle/rename/delete/move use cases; `BoardToolbox` has `board_add_checklist_item`, `board_toggle_checklist_item` and `board_delete_checklist_item`.
 
 ## Slack integration
 
@@ -55,7 +59,7 @@ The sync and the cron/log/task records are opt-in (`FeatureFlags.workStore`, off
 
 - Port, record types and `InMemoryWorkStore`: `Models/WorkStore.swift`. Adapter: `Storage/LibsqlWorkStore.swift`, an `actor` that owns the `Database` and `Connection`.
 - Default file: `~/Library/Application Support/Freya/freya.db`. With a Turso URL and token it opens as an embedded replica. It syncs explicitly on open and after each write, never on an interval. A failed sync after a write keeps the local write and is reported by `checkConnection()`.
-- Schema is versioned with `PRAGMA user_version` (v2: v1 plus the board and chat history tables). IDs are UUID text, dates are ISO-8601 text, every table has `created_at` and `updated_at`. A database with a newer version is refused.
+- Schema is versioned with `PRAGMA user_version` (v5: v2 added the board and chat history tables, v3 `boards` and `board_columns.board_id`, v4 the nullable `boards.parent_id` for sub-boards, v5 `checklist_items`). IDs are UUID text, dates are ISO-8601 text, every table has `created_at` and `updated_at`. A database with a newer version is refused.
 - The Turso token lives in the Keychain (service `com.freya.app.turso`, account `auth-token`); the URL is `Preferences.tursoURL`.
 - Cron jobs are only stored. `CronAction` is `reminder(text)` or `llmPrompt(prompt)`. Nothing runs them yet.
 

@@ -3,6 +3,7 @@ import SwiftUI
 /// Main-window content for the Integrations section: a list of cards, one per service.
 struct IntegrationsView: View {
     let settings: AppSettings
+    let externalAccess: ExternalAccessStatus
     let share: SlackShareSession
     /// Validates the Slack token and returns the workspace. Throws with a readable message on failure.
     let checkConnection: () async throws -> SlackWorkspace
@@ -10,10 +11,12 @@ struct IntegrationsView: View {
     let onShareBoardSummary: () async -> Void
 
     init(settings: AppSettings,
+         externalAccess: ExternalAccessStatus,
          share: SlackShareSession,
          checkConnection: @escaping () async throws -> SlackWorkspace,
          onShareBoardSummary: @escaping () async -> Void) {
         self.settings = settings
+        self.externalAccess = externalAccess
         self.share = share
         self.checkConnection = checkConnection
         self.onShareBoardSummary = onShareBoardSummary
@@ -33,6 +36,7 @@ struct IntegrationsView: View {
                                          share: share,
                                          checkConnection: checkConnection,
                                          onShareBoardSummary: onShareBoardSummary)
+                    MCPIntegrationCard(settings: settings, status: externalAccess)
                 }
                 .padding(.horizontal, 16)
                 .padding(.bottom, 16)

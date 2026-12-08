@@ -178,6 +178,7 @@ final class TeleprompterTests: XCTestCase {
 
     override func setUp() {
         settings = AppSettings(store: InMemoryPreferencesStore(), secrets: InMemorySecretStore())
+        settings.update { $0.teleprompter.startDelay = 0 } // the delay has its own tests
         session = TeleprompterSession(settings: settings)
     }
 

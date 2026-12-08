@@ -544,4 +544,152 @@ extension BoardSessionTests {
         await session.moveCard(id: a.id, to: todo.id, at: 2)
         XCTAssertEqual(titles(session, todo), ["B", "C", "A"])
     }
+
+    // MARK: - Sub-boards
+
+    private func titles(_ boards: [Board]) -> [String] { boards.map(\.title) }
+
+    /// Personal, IDBi (id-backend, id-pass).
+    private func makeTree(_ store: any BoardStore = InMemoryBoardStore()) async -> (BoardSession, Board, Board, Board) {
+        let session = await makeSession(store)
+        await session.addBoard(title: "IDBi")
+        let root = session.boards.first { $0.title == "IDBi" }!
+        await session.addBoard(title: "id-backend", parent: root.id)
+        await session.addBoard(title: "id-pass", parent: root.id)
+        let backend = session.boards.first { $0.title == "id-backend" }!
+        let pass = session.boards.first { $0.title == "id-pass" }!
+        return (session, root, backend, pass)
+    }
+
+    func testAddSubBoardsOrdersSiblingsAndSeedsColumns() async throws {
+        let store = InMemoryBoardStore()
+        let (session, root, backend, pass) = await makeTree(store)
+        XCTAssertEqual(titles(session.rootBoards), ["Personal", "IDBi"])
+        XCTAssertEqual(titles(session.children(of: root.id)), ["id-backend", "id-pass"])
+        XCTAssertEqual([backend.position, pass.position], [0, 1])
+        XCTAssertEqual(backend.parentID, root.id)
+        XCTAssertEqual(titles(session.boards), ["Personal", "IDBi", "id-backend", "id-pass"], "boards stay in tree order")
+        XCTAssertEqual(session.selectedBoardID, pass.id)
+        XCTAssertEqual(session.columns.map(\.title), ["To Do", "Doing", "Done"], "a sub-board has its own columns")
+        XCTAssertEqual(session.depth(of: root.id), 1)
+        XCTAssertEqual(session.depth(of: backend.id), 2)
+        XCTAssertEqual(session.path(of: backend.id), "IDBi › id-backend")
+        let stored = try await store.boards()
+        XCTAssertEqual(stored.first { $0.id == pass.id }?.parentID, root.id)
+    }
+
+    func testAddSubBoardRefusesUnknownParentAndTooDeep() async throws {
+        let (session, _, backend, _) = await makeTree()
+        await session.addBoard(title: "ghost", parent: UUID())
+        XCTAssertFalse(session.boards.contains { $0.title == "ghost" })
+        await session.addBoard(title: "api", parent: backend.id)
+        let api = try XCTUnwrap(session.boards.first { $0.title == "api" })
+        XCTAssertEqual(session.depth(of: api.id), 3)
+        XCTAssertFalse(session.canAddBoard(under: api.id))
+        await session.addBoard(title: "too deep", parent: api.id)
+        XCTAssertFalse(session.boards.contains { $0.title == "too deep" })
+    }
+
+    func testMoveBoardStaysWithinSiblings() async throws {
+        let (session, root, backend, pass) = await makeTree()
+        await session.moveBoard(id: pass.id, to: 0)
+        XCTAssertEqual(titles(session.children(of: root.id)), ["id-pass", "id-backend"])
+        XCTAssertEqual(titles(session.boards), ["Personal", "IDBi", "id-pass", "id-backend"])
+        XCTAssertEqual(session.boards.first { $0.id == backend.id }?.position, 1)
+        XCTAssertEqual(titles(session.rootBoards), ["Personal", "IDBi"], "top-level order untouched")
+    }
+
+    func testSetParentNestsReindexesAndPersists() async throws {
+        let store = InMemoryBoardStore()
+        let (session, root, backend, pass) = await makeTree(store)
+        await session.setParent(id: backend.id, to: nil)
+        XCTAssertEqual(titles(session.rootBoards), ["Personal", "IDBi", "id-backend"])
+        XCTAssertEqual(titles(session.children(of: root.id)), ["id-pass"])
+        XCTAssertEqual(session.boards.first { $0.id == pass.id }?.position, 0, "old siblings are renumbered")
+        await session.setParent(id: backend.id, to: root.id, at: 0)
+        XCTAssertEqual(titles(session.children(of: root.id)), ["id-backend", "id-pass"])
+        XCTAssertEqual(titles(session.boards), ["Personal", "IDBi", "id-backend", "id-pass"])
+        let stored = try await store.boards()
+        XCTAssertEqual(stored.first { $0.id == backend.id }?.parentID, root.id)
+        XCTAssertEqual(stored.first { $0.id == pass.id }?.position, 1)
+    }
+
+    func testSetParentRefusesCyclesAndDepth() async throws {
+        let (session, root, backend, pass) = await makeTree()
+        await session.addBoard(title: "api", parent: backend.id)
+        let api = try XCTUnwrap(session.boards.first { $0.title == "api" })
+        for (id, parent) in [(root.id, root.id), (root.id, backend.id), (root.id, api.id), (backend.id, api.id)] {
+            XCTAssertFalse(session.canSetParent(id: id, to: parent))
+            await session.setParent(id: id, to: parent)
+        }
+        XCTAssertNil(session.boards.first { $0.id == root.id }?.parentID)
+        XCTAssertEqual(session.boards.first { $0.id == backend.id }?.parentID, root.id)
+        // IDBi (3 levels with its subtree) cannot go under another board.
+        XCTAssertFalse(session.canSetParent(id: root.id, to: session.rootBoards[0].id))
+        // id-pass is a leaf: it can go under api? no (level 4), but under Personal yes.
+        XCTAssertFalse(session.canSetParent(id: pass.id, to: api.id))
+        XCTAssertTrue(session.canSetParent(id: pass.id, to: session.rootBoards[0].id))
+        XCTAssertFalse(session.canSetParent(id: pass.id, to: UUID()))
+    }
+
+    func testDeleteParentCascadesToChildrenAndReportsImpact() async throws {
+        let store = InMemoryBoardStore()
+        let (session, root, backend, pass) = await makeTree(store)
+        session.selectBoard(id: backend.id)
+        try await addCard(session, "in backend")
+        session.selectBoard(id: pass.id)
+        try await addCard(session, "in pass")
+        let impact = session.deletionImpact(of: root.id)
+        XCTAssertEqual(impact.boards, 3)
+        XCTAssertEqual(impact.columns, 9)
+        XCTAssertEqual(impact.cards, 2)
+
+        await session.deleteBoard(id: root.id)
+        XCTAssertEqual(titles(session.boards), ["Personal"])
+        XCTAssertEqual(session.selectedBoard?.title, "Personal")
+        let boards = try await store.boards()
+        let columns = try await store.columns()
+        let cards = try await store.cards()
+        XCTAssertEqual(boards.count, 1)
+        XCTAssertEqual(columns.count, 3)
+        XCTAssertTrue(cards.isEmpty)
+    }
+
+    func testDeletingAChildSelectsItsParentAndRenumbersSiblings() async throws {
+        let (session, root, backend, pass) = await makeTree()
+        session.selectBoard(id: backend.id)
+        await session.deleteBoard(id: backend.id)
+        XCTAssertEqual(session.selectedBoardID, root.id)
+        XCTAssertEqual(session.boards.first { $0.id == pass.id }?.position, 0)
+    }
+
+    func testDeleteRefusesWhenItWouldRemoveEveryBoard() async throws {
+        let session = await makeSession()
+        let root = try XCTUnwrap(session.boards.first)
+        await session.addBoard(title: "child", parent: root.id)
+        await session.deleteBoard(id: root.id)
+        XCTAssertEqual(session.boards.count, 2)
+    }
+
+    func testTreeSurvivesReloadAndOrphansBecomeTopLevel() async throws {
+        let store = InMemoryBoardStore()
+        let (_, root, _, _) = await makeTree(store)
+        var orphan = Board(id: UUID(), title: "orphan", colorHex: nil, position: 9, parentID: UUID(), createdAt: Date(), updatedAt: Date())
+        try await store.save(orphan)
+        orphan.parentID = nil
+        let reloaded = await makeSession(store)
+        XCTAssertEqual(titles(reloaded.children(of: root.id)), ["id-backend", "id-pass"])
+        XCTAssertTrue(reloaded.rootBoards.contains { $0.title == "orphan" })
+        XCTAssertEqual(reloaded.depth(of: try XCTUnwrap(reloaded.boards.first { $0.title == "orphan" }).id), 1)
+    }
+
+    func testFilteringKeepsAncestorsOfMatchingSubBoards() async throws {
+        let (session, root, backend, _) = await makeTree()
+        session.selectBoard(id: backend.id)
+        try await addCard(session, "needle")
+        session.selectBoard(id: session.rootBoards[0].id)
+        session.query = "needle"
+        XCTAssertEqual(titles(session.visibleBoards), ["Personal", "IDBi", "id-backend"])
+        XCTAssertTrue(session.visibleBoards.contains { $0.id == root.id })
+    }
 }

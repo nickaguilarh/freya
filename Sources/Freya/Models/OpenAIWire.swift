@@ -39,8 +39,65 @@ enum OpenAIWire {
 
     enum StreamEvent: Equatable {
         case delta(String)
+        /// A fragment of a tool call. `id` and `name` usually come only in the first fragment of an
+        /// `index`; `argumentsFragment` is a piece of the JSON arguments text.
+        case toolCallDelta(index: Int, id: String?, name: String?, argumentsFragment: String)
         case done
         case ignore
+    }
+
+    /// A tool call the model asked for.
+    struct ToolCall: Equatable {
+        var id: String
+        var name: String
+        var argumentsJSON: String
+    }
+
+    /// A message inside the tool loop: richer than `ChatMessage` (which is what the chat shows).
+    enum WireMessage: Equatable {
+        case user(String)
+        case assistant(String)
+        case assistantToolCalls(text: String, calls: [ToolCall])
+        case tool(callID: String, content: String)
+    }
+
+    /// One model answer: text and/or tool calls.
+    struct Turn: Equatable {
+        var text: String
+        var toolCalls: [ToolCall]
+    }
+
+    /// Joins `delta.toolCalls` fragments by index into whole calls.
+    struct ToolCallAccumulator {
+        private struct Partial { var id = ""; var name = ""; var arguments = "" }
+        private var partials: [Int: Partial] = [:]
+
+        var isEmpty: Bool { partials.isEmpty }
+
+        mutating func add(index: Int, id: String?, name: String?, argumentsFragment: String) {
+            var partial = partials[index] ?? Partial()
+            if let id, !id.isEmpty, partial.id.isEmpty { partial.id = id }
+            if let name, !name.isEmpty, name != partial.name { partial.name += name }
+            partial.arguments += argumentsFragment
+            partials[index] = partial
+        }
+
+        mutating func add(_ event: StreamEvent) {
+            if case let .toolCallDelta(index, id, name, fragment) = event {
+                add(index: index, id: id, name: name, argumentsFragment: fragment)
+            }
+        }
+
+        /// In index order. A call without id gets a generated one; empty arguments become `{}`.
+        var calls: [ToolCall] {
+            partials.keys.sorted().compactMap { index in
+                guard let partial = partials[index], !partial.name.isEmpty else { return nil }
+                let args = partial.arguments.trimmingCharacters(in: .whitespacesAndNewlines)
+                return ToolCall(id: partial.id.isEmpty ? "call_\(index)" : partial.id,
+                                name: partial.name,
+                                argumentsJSON: args.isEmpty ? "{}" : partial.arguments)
+            }
+        }
     }
 
     // MARK: Requests
@@ -48,25 +105,65 @@ enum OpenAIWire {
     static func makeChatRequest(config: AssistantRequestConfig,
                                 token: String?,
                                 history: [ChatMessage]) throws -> URLRequest {
+        try makeChatRequest(config: config, token: token, messages: wireMessages(from: history), tools: [])
+    }
+
+    /// The last `maxHistory` chat messages as wire messages (local error notices are dropped).
+    static func wireMessages(from history: [ChatMessage]) -> [WireMessage] {
+        history.suffix(maxHistory).compactMap { message in
+            switch message.role {
+            case .user: .user(message.text)
+            case .assistant: .assistant(message.text)
+            case .error: nil // local notices, not part of the conversation
+            }
+        }
+    }
+
+    /// With a non-empty `tools`, the body also carries `tools` (function calling). Without, it is the
+    /// plain chat body.
+    static func makeChatRequest(config: AssistantRequestConfig,
+                                token: String?,
+                                messages wireMessages: [WireMessage],
+                                tools: [AIToolSpec]) throws -> URLRequest {
         var request = URLRequest(url: try endpoint(config: config, token: token, path: "chat/completions"))
         request.httpMethod = "POST"
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
         if config.stream { request.setValue("text/event-stream", forHTTPHeaderField: "Accept") }
 
-        var messages: [[String: String]] = []
+        var messages: [[String: Any]] = []
         let instructions = config.instructions.trimmingCharacters(in: .whitespacesAndNewlines)
         if !instructions.isEmpty { messages.append(["role": "system", "content": instructions]) }
-        for message in history.suffix(maxHistory) {
-            switch message.role {
-            case .user: messages.append(["role": "user", "content": message.text])
-            case .assistant: messages.append(["role": "assistant", "content": message.text])
-            case .error: continue // local notices, not part of the conversation
+        for message in wireMessages {
+            switch message {
+            case .user(let text):
+                messages.append(["role": "user", "content": text])
+            case .assistant(let text):
+                messages.append(["role": "assistant", "content": text])
+            case .assistantToolCalls(let text, let calls):
+                let content: Any = text.isEmpty ? NSNull() : text
+                let wireCalls: [[String: Any]] = calls.map { call in
+                    ["id": call.id, "type": "function",
+                     "function": ["name": call.name, "arguments": call.argumentsJSON]]
+                }
+                messages.append(["role": "assistant", "content": content, "tool_calls": wireCalls])
+            case .tool(let callID, let content):
+                messages.append(["role": "tool", "tool_call_id": callID, "content": content])
             }
         }
 
-        let body: [String: Any] = ["model": config.model, "messages": messages, "stream": config.stream]
+        var body: [String: Any] = ["model": config.model, "messages": messages, "stream": config.stream]
+        if !tools.isEmpty { body["tools"] = tools.map(toolDefinition) }
         request.httpBody = try JSONSerialization.data(withJSONObject: body)
         return authorize(request, token: token)
+    }
+
+    /// `{type:function, function:{name, description, parameters}}`. A schema that doesn't parse as a
+    /// JSON object becomes an empty object schema.
+    static func toolDefinition(_ tool: AIToolSpec) -> [String: Any] {
+        let parsed = (try? JSONSerialization.jsonObject(with: Data(tool.inputSchemaJSON.utf8))) as? [String: Any]
+        let parameters = parsed ?? ["type": "object", "properties": [String: Any]()]
+        return ["type": "function",
+                "function": ["name": tool.name, "description": tool.description, "parameters": parameters]]
     }
 
     /// `GET {base}/models`: a cheap authenticated call used by "Test connection".
@@ -115,17 +212,45 @@ enum OpenAIWire {
 
     // MARK: Responses
 
-    /// One line of a server-sent-events stream.
+    /// One line of a server-sent-events stream. When a chunk holds several events, the first one.
     static func parseStreamLine(_ line: String) -> StreamEvent {
-        guard line.hasPrefix("data:") else { return .ignore } // comments, blank keep-alives
+        parseStreamEvents(line).first ?? .ignore
+    }
+
+    /// All the events of one line: the text delta (if any) and every tool call fragment.
+    static func parseStreamEvents(_ line: String) -> [StreamEvent] {
+        guard line.hasPrefix("data:") else { return [.ignore] } // comments, blank keep-alives
         let payload = line.dropFirst(5).trimmingCharacters(in: .whitespaces)
-        if payload == "[DONE]" { return .done }
+        if payload == "[DONE]" { return [.done] }
         guard let data = payload.data(using: .utf8),
               let chunk = try? JSONDecoder().decode(StreamChunk.self, from: data),
-              let content = chunk.choices.first?.delta?.content, !content.isEmpty else {
-            return .ignore
+              let delta = chunk.choices.first?.delta else {
+            return [.ignore]
         }
-        return .delta(content)
+        var events: [StreamEvent] = []
+        if let content = delta.content, !content.isEmpty { events.append(.delta(content)) }
+        for (position, call) in (delta.toolCalls ?? []).enumerated() {
+            events.append(.toolCallDelta(index: call.index ?? position, id: call.id,
+                                         name: call.function?.name,
+                                         argumentsFragment: call.function?.arguments ?? ""))
+        }
+        return events.isEmpty ? [.ignore] : events
+    }
+
+    /// A complete response with its tool calls, if any. Content may be null when tools are called.
+    static func parseTurn(_ data: Data) throws -> Turn {
+        guard let completion = try? JSONDecoder().decode(Completion.self, from: data),
+              let message = completion.choices.first?.message else {
+            throw AssistantError.badResponse
+        }
+        var accumulator = ToolCallAccumulator()
+        for (position, call) in (message.toolCalls ?? []).enumerated() {
+            accumulator.add(index: call.index ?? position, id: call.id, name: call.function?.name,
+                            argumentsFragment: call.function?.arguments ?? "")
+        }
+        let calls = accumulator.calls
+        guard message.content != nil || !calls.isEmpty else { throw AssistantError.badResponse }
+        return Turn(text: message.content ?? "", toolCalls: calls)
     }
 
     /// A complete (non-streaming) response.
@@ -167,8 +292,22 @@ enum OpenAIWire {
 
     // MARK: Wire types
 
+    private struct ToolCallWire: Decodable {
+        struct Function: Decodable { let name: String?; let arguments: String? }
+        let index: Int?
+        let id: String?
+        let function: Function?
+    }
+
     private struct StreamChunk: Decodable {
-        struct Choice: Decodable { struct Delta: Decodable { let content: String? }; let delta: Delta? }
+        struct Choice: Decodable {
+            struct Delta: Decodable {
+                let content: String?
+                let toolCalls: [ToolCallWire]?
+                enum CodingKeys: String, CodingKey { case content; case toolCalls = "tool_calls" }
+            }
+            let delta: Delta?
+        }
         let choices: [Choice]
     }
 
@@ -178,7 +317,14 @@ enum OpenAIWire {
     }
 
     private struct Completion: Decodable {
-        struct Choice: Decodable { struct Message: Decodable { let content: String? }; let message: Message? }
+        struct Choice: Decodable {
+            struct Message: Decodable {
+                let content: String?
+                let toolCalls: [ToolCallWire]?
+                enum CodingKeys: String, CodingKey { case content; case toolCalls = "tool_calls" }
+            }
+            let message: Message?
+        }
         let choices: [Choice]
     }
 

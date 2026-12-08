@@ -1,3 +1,4 @@
+// swiftlint:disable file_length type_body_length
 import Foundation
 import Observation
 
@@ -12,21 +13,27 @@ final class BoardSession {
     /// Every column and card of every board. `columns` and `cards` expose the selected board's.
     private(set) var allColumns: [BoardColumn] = []
     private(set) var allCards: [BoardCard] = []
+    /// Every checklist item of every card.
+    private(set) var allChecklistItems: [ChecklistItem] = []
     private(set) var isLoaded = false
     private(set) var errorMessage: String?
     /// Free-text filter (case and diacritic insensitive) over title, notes and labels.
     var query = ""
     var lens: BoardLens = .all
+    /// Parent boards whose sub-boards are hidden in the panel. In memory only: everything starts expanded.
+    var collapsedBoardIDs: Set<UUID> = []
 
     @ObservationIgnored private let store: any BoardStore
+    @ObservationIgnored private let checklist: any ChecklistStore
     @ObservationIgnored let now: () -> Date
     @ObservationIgnored private let makeID: () -> UUID
     @ObservationIgnored let calendar: Calendar
     @ObservationIgnored private var loading: Task<Void, Never>?
 
-    init(store: any BoardStore, now: @escaping () -> Date = Date.init, makeID: @escaping () -> UUID = UUID.init,
+    init(store: any BoardStore, checklist: (any ChecklistStore)? = nil, now: @escaping () -> Date = Date.init, makeID: @escaping () -> UUID = UUID.init,
          calendar: Calendar = .current) {
         self.store = store
+        self.checklist = checklist ?? InMemoryChecklistStore()
         self.now = now
         self.makeID = makeID
         self.calendar = calendar
@@ -71,7 +78,8 @@ final class BoardSession {
                 loadedColumns.append(contentsOf: seeded)
             }
             let loadedCards = try await store.cards()
-            apply(boards: loadedBoards, columns: loadedColumns, cards: loadedCards)
+            let loadedItems = try await checklist.checklistItems()
+            apply(boards: loadedBoards, columns: loadedColumns, cards: loadedCards, items: loadedItems)
             errorMessage = nil
         } catch {
             errorMessage = error.localizedDescription
@@ -121,8 +129,11 @@ final class BoardSession {
     func deleteCard(id: UUID) async {
         guard let card = allCards.first(where: { $0.id == id }) else { return }
         allCards.removeAll { $0.id == id }
+        allChecklistItems.removeAll { $0.cardID == id }
         let changed = reindex(column: card.columnID)
+        let checklist = checklist
         await persist { store in
+            try await checklist.deleteChecklistItems(cardID: id)
             try await store.deleteCard(id: id)
             for item in changed { try await store.save(item) }
         }
@@ -162,6 +173,99 @@ final class BoardSession {
         await persist { store in
             for item in changed { try await store.save(item) }
         }
+    }
+
+    // MARK: - Checklist
+
+    /// The card's items in order.
+    func checklist(for cardID: UUID) -> [ChecklistItem] {
+        allChecklistItems.filter { $0.cardID == cardID }.sorted { $0.position < $1.position }
+    }
+
+    /// Done items over total items, or nil when the card has no checklist.
+    func progress(of cardID: UUID) -> Double? {
+        let items = allChecklistItems.filter { $0.cardID == cardID }
+        guard !items.isEmpty else { return nil }
+        return Double(items.filter(\.isDone).count) / Double(items.count)
+    }
+
+    func addChecklistItem(text: String, to cardID: UUID) async {
+        guard let trimmed = cleaned(text), allCards.contains(where: { $0.id == cardID }) else { return }
+        let date = now()
+        let item = ChecklistItem(
+            id: makeID(), cardID: cardID, text: trimmed, isDone: false, position: checklist(for: cardID).count,
+            createdAt: date, updatedAt: date
+        )
+        allChecklistItems.append(item)
+        await persistChecklist { try await $0.save(item) }
+    }
+
+    func toggleChecklistItem(id: UUID) async {
+        await mutateChecklistItem(id) { $0.isDone.toggle() }
+    }
+
+    func renameChecklistItem(id: UUID, text: String) async {
+        guard let trimmed = cleaned(text) else { return }
+        await mutateChecklistItem(id) { $0.text = trimmed }
+    }
+
+    func deleteChecklistItem(id: UUID) async {
+        guard let item = allChecklistItems.first(where: { $0.id == id }) else { return }
+        allChecklistItems.removeAll { $0.id == id }
+        let changed = reindexChecklist(of: item.cardID)
+        await persistChecklist { store in
+            try await store.deleteChecklistItem(id: id)
+            for changedItem in changed { try await store.save(changedItem) }
+        }
+    }
+
+    func moveChecklistItem(id: UUID, to index: Int) async {
+        guard let item = allChecklistItems.first(where: { $0.id == id }) else { return }
+        var ordered = checklist(for: item.cardID)
+        guard let from = ordered.firstIndex(where: { $0.id == id }) else { return }
+        let moving = ordered.remove(at: from)
+        ordered.insert(moving, at: min(max(index, 0), ordered.count))
+        let date = now()
+        var changed: [ChecklistItem] = []
+        for position in ordered.indices where ordered[position].position != position {
+            ordered[position].position = position
+            ordered[position].updatedAt = date
+            changed.append(ordered[position])
+        }
+        guard !changed.isEmpty else { return }
+        for entry in changed {
+            if let at = allChecklistItems.firstIndex(where: { $0.id == entry.id }) { allChecklistItems[at] = entry }
+        }
+        await persistChecklist { store in
+            for entry in changed { try await store.save(entry) }
+        }
+    }
+
+    private func mutateChecklistItem(_ id: UUID, _ change: (inout ChecklistItem) -> Void) async {
+        guard let index = allChecklistItems.firstIndex(where: { $0.id == id }) else { return }
+        change(&allChecklistItems[index])
+        allChecklistItems[index].updatedAt = now()
+        let item = allChecklistItems[index]
+        await persistChecklist { try await $0.save(item) }
+    }
+
+    /// Rewrites the positions of a card's items as 0...n-1. Returns the items that changed, already stamped.
+    private func reindexChecklist(of cardID: UUID) -> [ChecklistItem] {
+        let date = now()
+        var changed: [ChecklistItem] = []
+        for (position, item) in checklist(for: cardID).enumerated() where item.position != position {
+            guard let index = allChecklistItems.firstIndex(where: { $0.id == item.id }) else { continue }
+            allChecklistItems[index].position = position
+            allChecklistItems[index].updatedAt = date
+            changed.append(allChecklistItems[index])
+        }
+        return changed
+    }
+
+    /// Like `persist`, for the checklist port. On failure the whole state is re-read from the stores.
+    private func persistChecklist(_ work: (any ChecklistStore) async throws -> Void) async {
+        let checklist = checklist
+        await persist { _ in try await work(checklist) }
     }
 
     // MARK: - Columns
@@ -225,6 +329,7 @@ final class BoardSession {
         let destination = siblings.first { $0.id == target && $0.id != id }?.id
         let date = now()
         var moved: [BoardCard] = []
+        var removedCardIDs: Set<UUID> = []
         if let destination {
             var position = cards(in: destination).count
             for var card in cards(in: id) {
@@ -238,6 +343,9 @@ final class BoardSession {
                 if let index = allCards.firstIndex(where: { $0.id == card.id }) { allCards[index] = card }
             }
         } else {
+            let doomedCards = Set(cards(in: id).map(\.id))
+            allChecklistItems.removeAll { doomedCards.contains($0.cardID) }
+            removedCardIDs = doomedCards
             allCards.removeAll { $0.columnID == id }
         }
         allColumns.removeAll { $0.id == id }
@@ -248,8 +356,10 @@ final class BoardSession {
             allColumns[index].updatedAt = date
             changedColumns.append(allColumns[index])
         }
+        let checklist = checklist
         await persist { store in
             for card in moved { try await store.save(card) }
+            for cardID in removedCardIDs { try await checklist.deleteChecklistItems(cardID: cardID) }
             try await store.deleteColumn(id: id)
             for changed in changedColumns { try await store.save(changed) }
         }
@@ -262,16 +372,22 @@ final class BoardSession {
         selectedBoardID = id
     }
 
-    /// Creates a board with the default columns and selects it.
-    func addBoard(title: String) async {
-        guard let trimmed = cleaned(title) else { return }
+    /// Boards nest up to this many levels (`IDBi` > `id-backend` > `api` is 3).
+    static let maxBoardDepth = 3
+
+    /// Creates a board with the default columns and selects it. With a `parent` it becomes the last sub-board of that
+    /// board; an unknown parent or one that is already at the deepest level creates nothing.
+    func addBoard(title: String, parent: UUID? = nil) async {
+        guard let trimmed = cleaned(title), canAddBoard(under: parent) else { return }
         let date = now()
         let board = Board(
-            id: makeID(), title: trimmed, colorHex: nil, position: boards.count, createdAt: date, updatedAt: date
+            id: makeID(), title: trimmed, colorHex: nil, position: children(of: parent).count, parentID: parent,
+            createdAt: date, updatedAt: date
         )
         let seeded = defaultColumns(for: board.id)
         boards.append(board)
         allColumns.append(contentsOf: seeded)
+        sortBoardsAsTree()
         selectedBoardID = board.id
         await persist { store in
             try await store.save(board)
@@ -288,44 +404,174 @@ final class BoardSession {
         await mutateBoard(id) { $0.colorHex = hex }
     }
 
+    /// Moves a board to `index` among its siblings (the boards with the same parent).
     func moveBoard(id: UUID, to index: Int) async {
-        guard let from = boards.firstIndex(where: { $0.id == id }) else { return }
-        var ordered = boards
-        let board = ordered.remove(at: from)
-        ordered.insert(board, at: min(max(index, 0), ordered.count))
-        let date = now()
-        var changed: [Board] = []
-        for (position, item) in ordered.enumerated() where item.position != position {
-            ordered[position].position = position
-            ordered[position].updatedAt = date
-            changed.append(ordered[position])
-        }
-        boards = ordered
+        guard let board = boards.first(where: { $0.id == id }) else { return }
+        var ordered = children(of: board.parentID)
+        guard let from = ordered.firstIndex(where: { $0.id == id }) else { return }
+        let moving = ordered.remove(at: from)
+        ordered.insert(moving, at: min(max(index, 0), ordered.count))
+        let changed = renumber(ordered)
+        sortBoardsAsTree()
         guard !changed.isEmpty else { return }
         await persist { store in
             for item in changed { try await store.save(item) }
         }
     }
 
-    /// Deletes a board with its columns and cards. The last remaining board is never deleted.
-    func deleteBoard(id: UUID) async {
-        guard boards.count > 1, let index = boards.firstIndex(where: { $0.id == id }) else { return }
-        let gone = Set(allColumns.filter { $0.boardID == id }.map(\.id))
-        allCards.removeAll { gone.contains($0.columnID) }
-        allColumns.removeAll { $0.boardID == id }
-        boards.remove(at: index)
-        if selectedBoardID == id { selectedBoardID = boards[min(index, boards.count - 1)].id }
+    /// Nests a board under `parent` (`nil` makes it top-level), as the last sibling or at `index`.
+    /// Refused (no change) when the parent is the board itself or one of its descendants, or when the tree would get
+    /// deeper than `maxBoardDepth`.
+    func setParent(id: UUID, to parent: UUID?, at index: Int? = nil) async {
+        guard let board = boards.first(where: { $0.id == id }), canSetParent(id: id, to: parent) else { return }
+        let oldParent = board.parentID
         let date = now()
         var changed: [Board] = []
-        for position in boards.indices where boards[position].position != position {
-            boards[position].position = position
-            boards[position].updatedAt = date
-            changed.append(boards[position])
+        if oldParent != parent {
+            guard let at = boards.firstIndex(where: { $0.id == id }) else { return }
+            boards[at].parentID = parent
+            boards[at].updatedAt = date
         }
+        var target = children(of: parent).filter { $0.id != id }
+        guard let moved = boards.first(where: { $0.id == id }) else { return }
+        target.insert(moved, at: min(max(index ?? target.count, 0), target.count))
+        changed += renumber(target, forced: oldParent != parent ? [id] : [])
+        if oldParent != parent { changed += renumber(children(of: oldParent)) }
+        sortBoardsAsTree()
+        guard !changed.isEmpty else { return }
         await persist { store in
-            try await store.deleteBoard(id: id)
             for item in changed { try await store.save(item) }
         }
+    }
+
+    /// Deletes a board with its sub-boards, their columns and cards. At least one board always remains.
+    func deleteBoard(id: UUID) async {
+        guard let board = boards.first(where: { $0.id == id }) else { return }
+        let doomed = [board.id] + descendants(of: id).map(\.id)
+        guard boards.count > doomed.count, let index = boards.firstIndex(where: { $0.id == id }) else { return }
+        let gone = Set(allColumns.filter { doomed.contains($0.boardID) }.map(\.id))
+        let goneCards = Set(allCards.filter { gone.contains($0.columnID) }.map(\.id))
+        allChecklistItems.removeAll { goneCards.contains($0.cardID) }
+        allCards.removeAll { gone.contains($0.columnID) }
+        allColumns.removeAll { doomed.contains($0.boardID) }
+        boards.removeAll { doomed.contains($0.id) }
+        if let selected = selectedBoardID, doomed.contains(selected) {
+            if let parent = board.parentID, boards.contains(where: { $0.id == parent }) {
+                selectedBoardID = parent
+            } else {
+                selectedBoardID = boards[min(index, boards.count - 1)].id
+            }
+        }
+        let changed = renumber(children(of: board.parentID))
+        sortBoardsAsTree()
+        let checklist = checklist
+        await persist { store in
+            for cardID in goneCards { try await checklist.deleteChecklistItems(cardID: cardID) }
+            for gone in doomed.reversed() { try await store.deleteBoard(id: gone) }
+            for item in changed { try await store.save(item) }
+        }
+    }
+
+    // MARK: - Board tree
+
+    /// Boards without a parent (or whose parent no longer exists), in order.
+    var rootBoards: [Board] { children(of: nil) }
+
+    /// The sub-boards of `parent` (`nil` for the top level), ordered by `position`.
+    func children(of parent: UUID?) -> [Board] {
+        let ids = Set(boards.map(\.id))
+        return boards.filter { item in
+            if let parentID = item.parentID, parentID != item.id, ids.contains(parentID) { return parentID == parent }
+            return parent == nil
+        }
+        .sorted { ($0.position, $0.createdAt) < ($1.position, $1.createdAt) }
+    }
+
+    /// Every board below `id`, parents before children.
+    func descendants(of id: UUID) -> [Board] {
+        var result: [Board] = []
+        var seen: Set<UUID> = [id]
+        var queue = children(of: id)
+        while !queue.isEmpty {
+            let next = queue.removeFirst()
+            guard seen.insert(next.id).inserted else { continue }
+            result.append(next)
+            queue.append(contentsOf: children(of: next.id))
+        }
+        return result
+    }
+
+    /// The boards from the top level down to `id`, inclusive.
+    func ancestry(of id: UUID) -> [Board] {
+        var chain: [Board] = []
+        var current = boards.first { $0.id == id }
+        while let item = current, !chain.contains(where: { $0.id == item.id }) {
+            chain.insert(item, at: 0)
+            current = item.parentID.flatMap { parent in boards.first { $0.id == parent } }
+        }
+        return chain
+    }
+
+    /// 1 for a top-level board, 2 for its sub-boards, and so on.
+    func depth(of id: UUID) -> Int { ancestry(of: id).count }
+
+    /// `IDBi › id-backend`: the titles from the top level down to the board.
+    func path(of id: UUID) -> String { ancestry(of: id).map(\.title).joined(separator: " › ") }
+
+    /// Number of boards, columns and cards that deleting `id` removes (the board and everything below it).
+    func deletionImpact(of id: UUID) -> (boards: Int, columns: Int, cards: Int) {
+        let ids = [id] + descendants(of: id).map(\.id)
+        let columnIDs = Set(allColumns.filter { ids.contains($0.boardID) }.map(\.id))
+        return (ids.count, columnIDs.count, allCards.filter { columnIDs.contains($0.columnID) }.count)
+    }
+
+    /// Levels of the subtree rooted at `id` (1 for a board without sub-boards).
+    private func height(of id: UUID) -> Int {
+        1 + (descendants(of: id).map { depth(of: $0.id) }.max().map { $0 - depth(of: id) } ?? 0)
+    }
+
+    /// Whether a new board fits under `parent` (`nil` is always fine).
+    func canAddBoard(under parent: UUID?) -> Bool {
+        guard let parent else { return true }
+        return boards.contains { $0.id == parent } && depth(of: parent) < Self.maxBoardDepth
+    }
+
+    /// Whether `setParent` would accept the change: no cycles, parent exists, depth within `maxBoardDepth`.
+    func canSetParent(id: UUID, to parent: UUID?) -> Bool {
+        guard boards.contains(where: { $0.id == id }) else { return false }
+        guard let parent else { return true }
+        guard parent != id, boards.contains(where: { $0.id == parent }),
+              !descendants(of: id).contains(where: { $0.id == parent }) else { return false }
+        return depth(of: parent) + height(of: id) <= Self.maxBoardDepth
+    }
+
+    /// Rewrites `position` as 0...n-1 for the ordered siblings in `boards`. Returns the boards that changed
+    /// (stamped), always including the `forced` ones.
+    private func renumber(_ ordered: [Board], forced: Set<UUID> = []) -> [Board] {
+        let date = now()
+        var changed: [Board] = []
+        for (position, item) in ordered.enumerated() {
+            guard let at = boards.firstIndex(where: { $0.id == item.id }) else { continue }
+            guard boards[at].position != position || forced.contains(item.id) else { continue }
+            boards[at].position = position
+            boards[at].updatedAt = date
+            changed.append(boards[at])
+        }
+        return changed
+    }
+
+    /// Keeps `boards` in tree order: top-level boards by position, each followed by its sub-boards.
+    private func sortBoardsAsTree() {
+        var ordered: [Board] = []
+        var seen = Set<UUID>()
+        func visit(_ item: Board) {
+            guard seen.insert(item.id).inserted else { return }
+            ordered.append(item)
+            for child in children(of: item.id) { visit(child) }
+        }
+        for root in rootBoards { visit(root) }
+        for item in boards where !seen.contains(item.id) { visit(item) }
+        boards = ordered
     }
 
     // MARK: - Helpers
@@ -358,8 +604,11 @@ final class BoardSession {
         return trimmed.isEmpty ? nil : trimmed
     }
 
-    private func apply(boards newBoards: [Board], columns newColumns: [BoardColumn], cards newCards: [BoardCard]) {
+    private func apply(boards newBoards: [Board], columns newColumns: [BoardColumn], cards newCards: [BoardCard],
+                       items newItems: [ChecklistItem]) {
+        allChecklistItems = newItems
         boards = newBoards.sorted { $0.position < $1.position }
+        sortBoardsAsTree()
         allColumns = newColumns
         allCards = newCards
         if selectedBoardID == nil || !boards.contains(where: { $0.id == selectedBoardID }) {
@@ -402,9 +651,11 @@ final class BoardSession {
         } catch {
             errorMessage = error.localizedDescription
             if let storedBoards = try? await store.boards(), let storedColumns = try? await store.columns(),
-               let storedCards = try? await store.cards() {
-                apply(boards: storedBoards, columns: storedColumns, cards: storedCards)
+               let storedCards = try? await store.cards(), let storedItems = try? await checklist.checklistItems() {
+                apply(boards: storedBoards, columns: storedColumns, cards: storedCards, items: storedItems)
             }
         }
     }
 }
+
+// swiftlint:enable file_length type_body_length

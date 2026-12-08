@@ -12,10 +12,20 @@ struct BoardColumnView: View {
     let canMoveLeft: Bool
     let canMoveRight: Bool
     let canDelete: Bool
+    /// Columns of the board, for the cards' "Move to" menu.
+    let boardColumns: [BoardColumn]
+    /// Checklist progress of a card (0...1), `nil` when it has no items.
+    let progressOf: (UUID) -> Double?
 
     let onAddCard: (String) -> Void
     let onEditCard: (BoardCard) -> Void
     let onDeleteCard: (UUID) -> Void
+    /// Card id and destination column (appended at the end).
+    let onMoveCardTo: (UUID, UUID) -> Void
+    let onSetPriority: (BoardCard, Int) -> Void
+    /// Card and offset (-1 up, +1 down) inside the column.
+    let onShiftCard: (BoardCard, Int) -> Void
+    let onSortByPriority: () -> Void
     var onShareCard: ((BoardCard) -> Void)?
     /// Dropped card id and target index inside this column (before the move).
     let onDropCard: (UUID, Int) -> Void
@@ -30,6 +40,8 @@ struct BoardColumnView: View {
     @State private var newTitle = ""
     @State private var showSettings = false
     @State private var isTargeted = false
+    /// Card under the drag; the insertion line shows above it.
+    @State private var dropBefore: UUID?
     @FocusState private var addFocused: Bool
 
     private var tint: Color { Color(boardHex: column.colorHex) ?? .secondary }
@@ -39,19 +51,8 @@ struct BoardColumnView: View {
             header
             ScrollView {
                 LazyVStack(spacing: 8) {
-                    ForEach(cards) { card in
-                        BoardCardView(card: card, isDone: column.isDone,
-                                      onEdit: { onEditCard(card) },
-                                      onDelete: { onDeleteCard(card.id) },
-                                      onShare: onShareCard.map { share in { share(card) } })
-                            .draggable(BoardCardDragItem(id: card.id))
-                            .dropDestination(for: BoardCardDragItem.self) { items, _ in
-                                // Reordering inside a column is off while filtering: the column drop appends.
-                                guard !isFiltering, let item = items.first,
-                                      let index = cards.firstIndex(where: { $0.id == card.id }) else { return false }
-                                onDropCard(item.id, index)
-                                return true
-                            }
+                    ForEach(Array(cards.enumerated()), id: \.element.id) { index, card in
+                        cardRow(card, index: index)
                     }
                     if cards.isEmpty && isFiltering {
                         Text("No matches")
@@ -62,18 +63,20 @@ struct BoardColumnView: View {
                             .font(.caption).foregroundStyle(.tertiary)
                             .frame(maxWidth: .infinity, minHeight: 60)
                     }
-                    if !isFiltering { addArea }
+                    if isTargeted && dropBefore == nil && !cards.isEmpty { insertionLine }
+                    if isAdding && !isFiltering { addArea }
                 }
                 .padding(8)
             }
         }
         .frame(maxWidth: .infinity)
         .frame(maxHeight: .infinity, alignment: .top)
-        .background(Color.primary.opacity(0.05), in: RoundedRectangle(cornerRadius: 10))
-        .background(tint.opacity(0.06), in: RoundedRectangle(cornerRadius: 10))
+        .background(Color.primary.opacity(0.05), in: RoundedRectangle(cornerRadius: 14))
+        .background(tint.opacity(0.05), in: RoundedRectangle(cornerRadius: 14))
         .overlay(
-            RoundedRectangle(cornerRadius: 10)
-                .strokeBorder(isTargeted ? Color.accentColor : Color.clear, lineWidth: 2)
+            RoundedRectangle(cornerRadius: 14)
+                .strokeBorder(isTargeted ? Color.accentColor : Color.primary.opacity(0.1),
+                              lineWidth: isTargeted ? 2 : 1)
         )
         .dropDestination(for: BoardCardDragItem.self) { items, _ in
             guard let item = items.first else { return false }
@@ -82,6 +85,38 @@ struct BoardColumnView: View {
         } isTargeted: { isTargeted = $0 }
         .accessibilityElement(children: .contain)
         .accessibilityLabel("\(column.title) column, \(countText) cards")
+    }
+
+    // MARK: Cards
+
+    private func cardRow(_ card: BoardCard, index: Int) -> some View {
+        let actions = BoardCardActions(
+            edit: { onEditCard(card) },
+            delete: { onDeleteCard(card.id) },
+            share: onShareCard.map { share in { share(card) } },
+            moveTo: { onMoveCardTo(card.id, $0) },
+            setPriority: { onSetPriority(card, $0) },
+            moveUp: !isFiltering && index > 0 ? { onShiftCard(card, -1) } : nil,
+            moveDown: !isFiltering && index < cards.count - 1 ? { onShiftCard(card, 1) } : nil)
+        return VStack(spacing: 4) {
+            if dropBefore == card.id { insertionLine }
+            BoardCardView(card: card, isDone: column.isDone, progress: progressOf(card.id), columns: boardColumns, actions: actions)
+        }
+        .draggable(BoardCardDragItem(id: card.id))
+        .dropDestination(for: BoardCardDragItem.self) { items, _ in
+            // Reordering inside a column is off while filtering: the column drop appends.
+            guard !isFiltering, let item = items.first else { return false }
+            onDropCard(item.id, index)
+            return true
+        } isTargeted: { targeted in
+            if targeted && !isFiltering { dropBefore = card.id } else if dropBefore == card.id { dropBefore = nil }
+        }
+    }
+
+    private var insertionLine: some View {
+        Capsule().fill(Color.accentColor).frame(height: 3)
+            .padding(.horizontal, 2)
+            .accessibilityHidden(true)
     }
 
     // MARK: Header
@@ -96,8 +131,12 @@ struct BoardColumnView: View {
             }
             badge
             Spacer(minLength: 0)
+            if !isFiltering { addButton }
             Menu {
                 Button("Edit column…", systemImage: "slider.horizontal.3") { showSettings = true }
+                Divider()
+                Button("Sort by priority", systemImage: "flag.fill", action: onSortByPriority)
+                    .disabled(isFiltering || totalCount < 2)
                 Divider()
                 Button("Move left", systemImage: "arrow.left") { onMove(-1) }.disabled(!canMoveLeft)
                 Button("Move right", systemImage: "arrow.right") { onMove(1) }.disabled(!canMoveRight)
@@ -138,27 +177,31 @@ struct BoardColumnView: View {
 
     // MARK: Add card
 
-    @ViewBuilder private var addArea: some View {
-        if isAdding {
-            TextField("Card title", text: $newTitle)
-                .textFieldStyle(.roundedBorder)
-                .focused($addFocused)
-                .onSubmit(commitNewCard)
-                .onExitCommand(perform: cancelAdd)
-                .accessibilityLabel("New card title")
-        } else {
-            Button {
-                isAdding = true
-                addFocused = true
-            } label: {
-                Label("Add card", systemImage: "plus")
-                    .frame(maxWidth: .infinity, alignment: .leading)
-            }
-            .buttonStyle(.plain)
-            .foregroundStyle(.secondary)
-            .padding(.horizontal, 4).padding(.vertical, 6)
-            .accessibilityLabel("Add card to \(column.title)")
+    private var addButton: some View {
+        Button {
+            isAdding = true
+            addFocused = true
+        } label: {
+            Image(systemName: "plus")
+                .font(.caption.weight(.bold))
+                .frame(width: 24, height: 24)
+                .background(Color.primary.opacity(0.1), in: Circle())
+                .overlay(Circle().strokeBorder(Color.primary.opacity(0.12)))
+                .contentShape(Circle())
         }
+        .buttonStyle(.plain)
+        .help("Add card")
+        .accessibilityLabel("Add card to \(column.title)")
+    }
+
+    private var addArea: some View {
+        TextField("Card title", text: $newTitle)
+            .textFieldStyle(.roundedBorder)
+            .focused($addFocused)
+            .onAppear { addFocused = true }
+            .onSubmit(commitNewCard)
+            .onExitCommand(perform: cancelAdd)
+            .accessibilityLabel("New card title")
     }
 
     private func commitNewCard() {
