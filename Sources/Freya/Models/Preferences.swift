@@ -12,6 +12,8 @@ struct Preferences: Codable, Equatable {
     var tursoURL: String?
     /// Slack channel (`#general` or an id) that shares go to. The bot token lives in the Keychain.
     var slackChannel: String?
+    /// AI tools: in-app tool calling and the optional external MCP server.
+    var aiTools = AIToolsConfig()
 
     init() {}
 
@@ -25,6 +27,7 @@ struct Preferences: Codable, Equatable {
         hasOpenedSettings = c.value(.hasOpenedSettings, false)
         tursoURL = try? c.decodeIfPresent(String.self, forKey: .tursoURL)
         slackChannel = try? c.decodeIfPresent(String.self, forKey: .slackChannel)
+        aiTools = c.value(.aiTools, AIToolsConfig())
     }
 
     /// The notch behavior these preferences ask for.
@@ -123,11 +126,17 @@ struct TeleprompterConfig: Codable, Equatable {
     static let speedRange = 0.5...3.0
     static let speedStep = 0.25
     static let fontSizeRange = 16.0...40.0
+    /// Seconds to wait after Start/Play before the text begins to scroll.
+    static let startDelayRange = 0.0...10.0
+    static let startDelayStep = 0.5
+    static let defaultStartDelay = 2.0
 
     var script = ""
     /// Multiplier of the base speed.
     var speed = 1.0
     var fontSize = 22.0
+    /// Seconds between starting to read and the text beginning to scroll.
+    var startDelay = TeleprompterConfig.defaultStartDelay
 
     var pointsPerSecond: Double { Self.basePointsPerSecond * speed }
 
@@ -138,6 +147,7 @@ struct TeleprompterConfig: Codable, Equatable {
         script = c.value(.script, "")
         speed = c.value(.speed, 1.0).clamped(to: Self.speedRange)
         fontSize = c.value(.fontSize, 22.0).clamped(to: Self.fontSizeRange)
+        startDelay = c.value(.startDelay, Self.defaultStartDelay).clamped(to: Self.startDelayRange)
     }
 }
 

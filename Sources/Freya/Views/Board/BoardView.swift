@@ -1,13 +1,11 @@
 import SwiftUI
 
-/// Customizable kanban board: scrolling columns, drag and drop cards, card editor sheet.
+/// Customizable kanban board: scrolling columns, drag and drop cards, card editor window.
 struct BoardView: View {
     let session: BoardSession
     let onShareCard: ((BoardCard) -> Void)?
 
-    @State private var editing: BoardCard?
-    /// Id of the card in the editor when it is not saved yet ("New task").
-    @State private var creatingID: UUID?
+    @State private var editor = CardEditorWindowPresenter()
     @State private var isEditingBoard = false
     @State private var confirmDeleteBoard = false
     @State private var pendingDelete: BoardColumn?
@@ -28,19 +26,7 @@ struct BoardView: View {
             }
         }
         .task { await session.load() }
-        .sheet(item: $editing) { card in
-            CardEditorSheet(card: card,
-                            isNew: card.id == creatingID,
-                            onSave: { updated in
-                                editing = nil
-                                save(updated)
-                            },
-                            onDelete: { id in
-                                editing = nil
-                                if id != creatingID { Task { await session.deleteCard(id: id) } }
-                            },
-                            onCancel: { editing = nil })
-        }
+        .onDisappear { editor.close() }
         .sheet(isPresented: $isEditingBoard) { BoardEditorSheet(session: session) }
         .confirmationDialog("Delete board", isPresented: $confirmDeleteBoard, titleVisibility: .visible) {
             Button("Delete board and its tasks", role: .destructive) {
@@ -136,9 +122,15 @@ struct BoardView: View {
             canMoveLeft: index > 0,
             canMoveRight: index < session.columns.count - 1,
             canDelete: session.columns.count > 1,
+            boardColumns: session.columns,
+            progressOf: { session.progress(of: $0) },
             onAddCard: { title in Task { await session.addCard(title: title, to: id) } },
-            onEditCard: { editing = $0 },
+            onEditCard: { edit($0, isNew: false) },
             onDeleteCard: { cardID in Task { await session.deleteCard(id: cardID) } },
+            onMoveCardTo: { cardID, target in move(cardID, to: target) },
+            onSetPriority: { card, value in setPriority(card, value) },
+            onShiftCard: { card, delta in shift(card, by: delta) },
+            onSortByPriority: { sortByPriority(id) },
             onShareCard: onShareCard,
             onDropCard: { cardID, index in drop(cardID, onto: id, at: index) },
             onRename: { title in Task { await session.renameColumn(id: id, title: title) } },
@@ -175,19 +167,24 @@ struct BoardView: View {
     private func newTask() {
         guard let column = session.columns.first else { return }
         let date = Date()
-        let id = UUID()
-        creatingID = id
-        editing = BoardCard(id: id, columnID: column.id, title: "", notes: "", priority: 0, dueDate: nil,
-                            labels: [], position: 0, createdAt: date, updatedAt: date)
+        edit(BoardCard(id: UUID(), columnID: column.id, title: "", notes: "", priority: 0, dueDate: nil,
+                       labels: [], position: 0, createdAt: date, updatedAt: date), isNew: true)
+    }
+
+    private func edit(_ card: BoardCard, isNew: Bool) {
+        editor.show(card: card, isNew: isNew, board: session,
+                    onSave: { updated in save(updated, isNew: isNew) },
+                    onDelete: { id in
+                        if !isNew { Task { await session.deleteCard(id: id) } }
+                    })
     }
 
     /// Existing cards update in place; a new one is added to the first column, then given its details.
-    private func save(_ card: BoardCard) {
-        guard card.id == creatingID else {
+    private func save(_ card: BoardCard, isNew: Bool) {
+        guard isNew else {
             Task { await session.updateCard(card) }
             return
         }
-        creatingID = nil
         let columnID = card.columnID
         Task {
             let known = Set(session.cards(in: columnID).map(\.id))
@@ -198,6 +195,36 @@ struct BoardView: View {
             created.dueDate = card.dueDate
             created.labels = card.labels
             await session.updateCard(created)
+        }
+    }
+
+    private func move(_ cardID: UUID, to columnID: UUID) {
+        Task { await session.moveCard(id: cardID, to: columnID, at: session.cards(in: columnID).count) }
+    }
+
+    private func setPriority(_ card: BoardCard, _ value: Int) {
+        var updated = card
+        updated.priority = value
+        Task { await session.updateCard(updated) }
+    }
+
+    /// Moves a card one slot up (-1) or down (+1) inside its column.
+    private func shift(_ card: BoardCard, by delta: Int) {
+        let siblings = session.cards(in: card.columnID)
+        guard let index = siblings.firstIndex(where: { $0.id == card.id }),
+              siblings.indices.contains(index + delta) else { return }
+        Task { await session.moveCard(id: card.id, to: card.columnID, at: index + delta) }
+    }
+
+    /// High to low, keeping the current order between equal priorities.
+    private func sortByPriority(_ columnID: UUID) {
+        let sorted = session.cards(in: columnID).enumerated()
+            .sorted { ($0.element.priority, $1.offset) > ($1.element.priority, $0.offset) }
+            .map(\.element.id)
+        Task {
+            for (index, id) in sorted.enumerated() {
+                await session.moveCard(id: id, to: columnID, at: index)
+            }
         }
     }
 

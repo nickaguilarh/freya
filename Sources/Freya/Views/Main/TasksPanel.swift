@@ -6,6 +6,8 @@ struct TasksPanel: View {
 
     @State private var isAdding = false
     @State private var newTitle = ""
+    @State private var addingParent: UUID?
+    @State private var dropTarget: UUID?
     @State private var renamingID: UUID?
     @State private var renameTitle = ""
     @State private var deletingID: UUID?
@@ -17,15 +19,17 @@ struct TasksPanel: View {
             header
             searchField
             group("Boards")
-            ForEach(board.visibleBoards) { item in
+                .dropDestination(for: String.self) { ids, _ in drop(ids, onto: nil) } isTargeted: { _ in }
+            ForEach(shownBoards) { item in
                 boardRow(item)
+                if isAdding && addingParent == item.id { nameField.padding(.leading, indent(of: item) + 18) }
             }
             if board.isFiltering && board.visibleBoards.count < board.boards.count {
                 Text("Boards without matches are hidden.")
                     .font(.system(size: 11)).foregroundStyle(.secondary)
                     .padding(.horizontal, 6).padding(.vertical, 8)
             }
-            if isAdding { nameField }
+            if isAdding && addingParent == nil { nameField }
             addRow
             group("Views")
             ForEach(BoardLens.allCases.filter { $0 != .all }) { lens in
@@ -44,12 +48,59 @@ struct TasksPanel: View {
         .frame(maxHeight: .infinity)
         .background(Color(red: 0.137, green: 0.137, blue: 0.145))
         .overlay(alignment: .trailing) { Rectangle().fill(.white.opacity(0.08)).frame(width: 1) }
-        .confirmationDialog("Delete this board?", isPresented: Binding(get: { deletingID != nil }, set: { if !$0 { deletingID = nil } })) {
-            Button("Delete board and its cards", role: .destructive) {
-                if let id = deletingID { Task { await board.deleteBoard(id: id) } }
+        .confirmationDialog("Delete this board?", isPresented: Binding(get: { deletingID != nil }, set: { if !$0 { deletingID = nil } }),
+                            presenting: deletingID) { id in
+            Button(deleteLabel(id), role: .destructive) {
+                Task { await board.deleteBoard(id: id) }
                 deletingID = nil
             }
+        } message: { id in
+            Text(deleteMessage(id))
         }
+    }
+
+    // MARK: Tree
+
+    /// The visible boards in tree order, without the ones hidden under a collapsed parent (a search shows every match).
+    private var shownBoards: [Board] {
+        board.visibleBoards.filter { item in
+            board.isFiltering || !board.ancestry(of: item.id).dropLast().contains { board.collapsedBoardIDs.contains($0.id) }
+        }
+    }
+
+    private func indent(of item: Board) -> CGFloat { CGFloat(board.depth(of: item.id) - 1) * 14 }
+
+    private func hasChildren(_ item: Board) -> Bool { !board.children(of: item.id).isEmpty }
+
+    private func toggle(_ id: UUID) {
+        if board.collapsedBoardIDs.contains(id) { board.collapsedBoardIDs.remove(id) } else { board.collapsedBoardIDs.insert(id) }
+    }
+
+    private func deleteLabel(_ id: UUID) -> String {
+        board.deletionImpact(of: id).boards > 1 ? "Delete board, sub-boards and cards" : "Delete board and its cards"
+    }
+
+    private func deleteMessage(_ id: UUID) -> String {
+        let impact = board.deletionImpact(of: id)
+        let subs = impact.boards - 1
+        var parts = ["\(impact.cards) \(impact.cards == 1 ? "card" : "cards")", "\(impact.columns) \(impact.columns == 1 ? "column" : "columns")"]
+        if subs > 0 { parts.insert("\(subs) \(subs == 1 ? "sub-board" : "sub-boards")", at: 0) }
+        return "This permanently deletes \(parts.joined(separator: ", ")). It cannot be undone."
+    }
+
+    private func startAddingSub(to parent: UUID) {
+        board.collapsedBoardIDs.remove(parent)
+        addingParent = parent
+        newTitle = ""
+        isAdding = true
+        nameFocused = true
+    }
+
+    private func drop(_ ids: [String], onto parent: UUID?) -> Bool {
+        guard let text = ids.first, let id = UUID(uuidString: text), board.canSetParent(id: id, to: parent) else { return false }
+        if let parent { board.collapsedBoardIDs.remove(parent) }
+        Task { await board.setParent(id: id, to: parent) }
+        return true
     }
 
     // MARK: Header and search
@@ -120,6 +171,8 @@ struct TasksPanel: View {
                 .onExitCommand { renamingID = nil }
                 .onAppear { nameFocused = true }
         } else {
+            HStack(spacing: 0) {
+                disclosure(item)
             Button { board.selectBoard(id: item.id) } label: {
                 HStack(spacing: 8) {
                     RoundedRectangle(cornerRadius: 3, style: .continuous)
@@ -139,12 +192,42 @@ struct TasksPanel: View {
             .buttonStyle(.plain)
             .accessibilityAddTraits(isSelected ? .isSelected : [])
             .contextMenu { boardMenu(item) }
+            }
+            .padding(.leading, indent(of: item))
+            .background(dropTarget == item.id ? Color.accentColor.opacity(0.25) : .clear, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+            .draggable(item.id.uuidString)
+            .dropDestination(for: String.self) { ids, _ in drop(ids, onto: item.id) } isTargeted: { dropTarget = $0 ? item.id : nil }
+        }
+    }
+
+    @ViewBuilder
+    private func disclosure(_ item: Board) -> some View {
+        if hasChildren(item) {
+            let collapsed = board.collapsedBoardIDs.contains(item.id)
+            Button { toggle(item.id) } label: {
+                Image(systemName: collapsed ? "chevron.right" : "chevron.down")
+                    .font(.system(size: 9, weight: .semibold)).foregroundStyle(.secondary)
+                    .frame(width: 18, height: 24).contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(collapsed ? "Expand \(item.title)" : "Collapse \(item.title)")
+        } else {
+            Color.clear.frame(width: 18, height: 24)
         }
     }
 
     @ViewBuilder
     private func boardMenu(_ item: Board) -> some View {
         Button("Rename") { renameTitle = item.title; renamingID = item.id }
+        Button("New sub-board") { startAddingSub(to: item.id) }
+            .disabled(!board.canAddBoard(under: item.id))
+        Menu("Move to") {
+            Button("Top level") { Task { await board.setParent(id: item.id, to: nil) } }
+                .disabled(item.parentID == nil || !board.canSetParent(id: item.id, to: nil))
+            ForEach(board.boards.filter { $0.id != item.id && $0.id != item.parentID && board.canSetParent(id: item.id, to: $0.id) }) { target in
+                Button(board.path(of: target.id)) { Task { await board.setParent(id: item.id, to: target.id) } }
+            }
+        }
         Menu("Color") {
             ForEach(BoardPalette.swatches) { swatch in
                 Button(swatch.name) { Task { await board.setBoardColor(id: item.id, hex: swatch.hex) } }
@@ -154,7 +237,7 @@ struct TasksPanel: View {
         }
         Divider()
         Button("Delete…", role: .destructive) { deletingID = item.id }
-            .disabled(board.boards.count < 2)
+            .disabled(board.boards.count <= board.deletionImpact(of: item.id).boards)
     }
 
     private func commitRename(_ id: UUID) {
@@ -170,7 +253,7 @@ struct TasksPanel: View {
             .font(.system(size: 12.5))
             .focused($nameFocused)
             .onSubmit { commitAdd() }
-            .onExitCommand { isAdding = false }
+            .onExitCommand { isAdding = false; addingParent = nil }
     }
 
     private var addRow: some View {
@@ -187,6 +270,7 @@ struct TasksPanel: View {
     }
 
     private func startAdding() {
+        addingParent = nil
         newTitle = ""
         isAdding = true
         nameFocused = true
@@ -194,9 +278,11 @@ struct TasksPanel: View {
 
     private func commitAdd() {
         let title = newTitle.trimmingCharacters(in: .whitespacesAndNewlines)
+        let parent = addingParent
         isAdding = false
+        addingParent = nil
         guard !title.isEmpty else { return }
-        Task { await board.addBoard(title: title) }
+        Task { await board.addBoard(title: title, parent: parent) }
     }
 
     // MARK: Views

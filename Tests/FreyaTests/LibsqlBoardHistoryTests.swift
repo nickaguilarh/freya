@@ -1,7 +1,7 @@
 import Libsql
 import XCTest
 
-/// Board and chat-history persistence (schema v3) against a temp local libSQL file. No network.
+/// Board and chat-history persistence (schema v4) against a temp local libSQL file. No network.
 final class LibsqlBoardHistoryTests: XCTestCase {
     private var directory: URL!
     private var path: URL { directory.appendingPathComponent("nested/freya.db") }
@@ -72,7 +72,7 @@ final class LibsqlBoardHistoryTests: XCTestCase {
         XCTAssertEqual(columns, [todo])
 
         let connection = try Database(path.path).connect()
-        XCTAssertEqual(try userVersion(connection), 3)
+        XCTAssertEqual(try userVersion(connection), 5)
         var tables: [String] = []
         for row in try connection.query("SELECT name FROM sqlite_master WHERE type = 'table' ORDER BY name") {
             tables.append(try row.getString(0))
@@ -80,12 +80,12 @@ final class LibsqlBoardHistoryTests: XCTestCase {
         XCTAssertTrue(["board_cards", "board_columns", "boards", "chat_messages", "conversations"].allSatisfy(tables.contains), "got \(tables)")
     }
 
-    func testFreshDatabaseIsAtSchemaV3() async throws {
-        XCTAssertEqual(LibsqlWorkStore.schemaVersion, 3)
+    func testFreshDatabaseIsAtLatestSchema() async throws {
+        XCTAssertEqual(LibsqlWorkStore.schemaVersion, 5)
         let store = LibsqlWorkStore(path: path)
         try await store.checkConnection()
         let connection = try Database(path.path).connect()
-        XCTAssertEqual(try userVersion(connection), 3)
+        XCTAssertEqual(try userVersion(connection), 5)
         let boards = try await store.boards()
         XCTAssertTrue(boards.isEmpty, "nothing is seeded by the store")
     }
@@ -146,7 +146,7 @@ final class LibsqlBoardHistoryTests: XCTestCase {
         XCTAssertEqual(cards.map(\.id), [cardID], "cards survive untouched")
 
         let connection = try Database(path.path).connect()
-        XCTAssertEqual(try userVersion(connection), 3)
+        XCTAssertEqual(try userVersion(connection), 5)
     }
 
     func testMigratingAV2DatabaseWithoutColumnsCreatesNoBoard() async throws {
@@ -161,12 +161,12 @@ final class LibsqlBoardHistoryTests: XCTestCase {
     func testStillRefusesANewerDatabase() async throws {
         try FileManager.default.createDirectory(at: path.deletingLastPathComponent(), withIntermediateDirectories: true)
         let connection = try Database(path.path).connect()
-        _ = try connection.execute("PRAGMA user_version = 4")
+        _ = try connection.execute("PRAGMA user_version = 99")
         do {
             _ = try await LibsqlWorkStore(path: path).columns()
             XCTFail("expected a schema version error")
         } catch {
-            XCTAssertTrue("\(error)".contains("v4"))
+            XCTAssertTrue("\(error)".contains("v99"))
         }
     }
 
@@ -393,5 +393,61 @@ final class LibsqlBoardHistoryTests: XCTestCase {
         XCTAssertTrue(gone.isEmpty)
         let remaining = try await store.messages(conversationID: kept.id)
         XCTAssertEqual(remaining, [survivor])
+    }
+
+    // MARK: - Sub-boards (v4)
+
+    /// A v3 file as the previous release wrote it: boards without `parent_id`.
+    private func makeV3Database(boardID: UUID) throws {
+        try makeV2Database(columnIDs: [], cardID: nil)
+        let connection = try Database(path.path).connect()
+        try connection.executeBatch(LibsqlSchema.v3)
+        _ = try connection.execute("""
+            INSERT INTO boards (id, title, color_hex, position, created_at, updated_at)
+            VALUES ('\(boardID.uuidString)', 'Old', NULL, 0, '2023-11-14T22:13:20.000Z', '2023-11-14T22:13:20.000Z')
+            """)
+        _ = try connection.execute("PRAGMA user_version = 3")
+    }
+
+    func testMigratesAV3DatabaseAddingParentIDAndKeepingBoards() async throws {
+        let oldID = UUID()
+        try makeV3Database(boardID: oldID)
+
+        let store = LibsqlWorkStore(path: path)
+        let boards = try await store.boards()
+        XCTAssertEqual(boards.map(\.id), [oldID])
+        XCTAssertEqual(boards.first?.title, "Old")
+        XCTAssertNil(boards.first?.parentID, "existing boards stay top-level")
+
+        let child = Board(id: UUID(), title: "child", colorHex: nil, position: 0, parentID: oldID, createdAt: date(0), updatedAt: date(0))
+        try await store.save(child)
+        let connection = try Database(path.path).connect()
+        XCTAssertEqual(try userVersion(connection), 5)
+        let reopened = try await LibsqlWorkStore(path: path).boards()
+        XCTAssertEqual(reopened.first { $0.id == child.id }?.parentID, oldID)
+    }
+
+    func testParentIDRoundTripsAndCanBeCleared() async throws {
+        let store = LibsqlWorkStore(path: path)
+        let parent = board("IDBi", position: 0)
+        var child = Board(id: UUID(), title: "id-backend", colorHex: nil, position: 0, parentID: parent.id,
+                          createdAt: date(0), updatedAt: date(0))
+        try await store.save(parent)
+        try await store.save(child)
+        var loaded = try await store.boards()
+        XCTAssertEqual(loaded.first { $0.id == child.id }?.parentID, parent.id)
+        XCTAssertNil(loaded.first { $0.id == parent.id }?.parentID)
+
+        child.parentID = nil
+        try await store.save(child)
+        loaded = try await store.boards()
+        XCTAssertNil(loaded.first { $0.id == child.id }?.parentID)
+    }
+
+    func testBoardDecodesWithoutParentID() throws {
+        let json = #"{"id":"\#(UUID().uuidString)","title":"Old","position":2,"createdAt":0,"updatedAt":0}"#
+        let decoded = try JSONDecoder().decode(Board.self, from: Data(json.utf8))
+        XCTAssertNil(decoded.parentID)
+        XCTAssertEqual(decoded.position, 2)
     }
 }

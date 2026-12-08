@@ -62,11 +62,16 @@ extension BoardSession {
         matchCount(forBoard: boardID, matcher: makeMatcher(lens: lens))
     }
 
-    /// All boards when not filtering, otherwise those with a match; the selected board is always kept.
+    /// All boards (in tree order) when not filtering, otherwise those with a match; the selected board is always kept,
+    /// and so are the ancestors of any kept board so the tree stays connected.
     var visibleBoards: [Board] {
         guard isFiltering else { return boards }
         let matcher = makeMatcher(lens: lens)
-        return boards.filter { $0.id == selectedBoardID || matchCount(forBoard: $0.id, matcher: matcher) > 0 }
+        var keep = Set<UUID>()
+        for item in boards where item.id == selectedBoardID || matchCount(forBoard: item.id, matcher: matcher) > 0 {
+            keep.formUnion(ancestry(of: item.id).map(\.id))
+        }
+        return boards.filter { keep.contains($0.id) }
     }
 
     /// Cards matching `lens` and the current query across all boards (for the panel's view counters).

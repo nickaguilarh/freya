@@ -1,3 +1,4 @@
+// swiftlint:disable line_length
 import XCTest
 
 final class OpenAIWireTests: XCTestCase {
@@ -213,4 +214,105 @@ extension OpenAIWireTests {
         XCTAssertThrowsError(try models("nope", chatOnly: false)) { XCTAssertEqual($0 as? AssistantError, .badResponse) }
         XCTAssertThrowsError(try models(#"{"models":[]}"#, chatOnly: false))
     }
+
+    // MARK: Tools
+
+    private var boardTool: AIToolSpec {
+        AIToolSpec(name: "board_list", description: "List cards",
+                   inputSchemaJSON: #"{"type":"object","properties":{"q":{"type":"string"}}}"#, readOnly: true)
+    }
+
+    func testRequestWithoutToolsHasNoToolsKey() throws {
+        let request = try OpenAIWire.makeChatRequest(config: config(), token: "t", messages: [.user("hi")], tools: [])
+        XCTAssertNil(try body(request)["tools"])
+        let plain = try OpenAIWire.makeChatRequest(config: config(), token: "t", history: [ChatMessage(role: .user, text: "hi")])
+        XCTAssertEqual(try body(request)["messages"] as? [[String: String]], try body(plain)["messages"] as? [[String: String]])
+    }
+
+    func testRequestWithToolsCarriesFunctionDefinitions() throws {
+        let request = try OpenAIWire.makeChatRequest(config: config(), token: "t", messages: [.user("hi")], tools: [boardTool])
+        let tools = try XCTUnwrap(try body(request)["tools"] as? [[String: Any]])
+        XCTAssertEqual(tools.count, 1)
+        XCTAssertEqual(tools[0]["type"] as? String, "function")
+        let function = try XCTUnwrap(tools[0]["function"] as? [String: Any])
+        XCTAssertEqual(function["name"] as? String, "board_list")
+        XCTAssertEqual(function["description"] as? String, "List cards")
+        let parameters = try XCTUnwrap(function["parameters"] as? [String: Any])
+        XCTAssertEqual(parameters["type"] as? String, "object")
+        XCTAssertNotNil(parameters["properties"])
+    }
+
+    func testBrokenSchemaFallsBackToAnEmptyObjectSchema() throws {
+        var tool = boardTool
+        tool.inputSchemaJSON = "not json"
+        let function = try XCTUnwrap(OpenAIWire.toolDefinition(tool)["function"] as? [String: Any])
+        XCTAssertEqual((function["parameters"] as? [String: Any])?["type"] as? String, "object")
+    }
+
+    func testToolRoundTripMessagesAreEncoded() throws {
+        let call = OpenAIWire.ToolCall(id: "c1", name: "board_list", argumentsJSON: "{}")
+        let request = try OpenAIWire.makeChatRequest(
+            config: config(instructions: ""), token: "t",
+            messages: [.user("hi"), .assistantToolCalls(text: "", calls: [call]), .tool(callID: "c1", content: "[]")],
+            tools: [boardTool])
+        let messages = try XCTUnwrap(try body(request)["messages"] as? [[String: Any]])
+        XCTAssertEqual(messages.count, 3)
+        XCTAssertTrue(messages[1]["content"] is NSNull)
+        let calls = try XCTUnwrap(messages[1]["tool_calls"] as? [[String: Any]])
+        XCTAssertEqual(calls[0]["id"] as? String, "c1")
+        XCTAssertEqual((calls[0]["function"] as? [String: Any])?["arguments"] as? String, "{}")
+        XCTAssertEqual(messages[2]["role"] as? String, "tool")
+        XCTAssertEqual(messages[2]["tool_call_id"] as? String, "c1")
+        XCTAssertEqual(messages[2]["content"] as? String, "[]")
+    }
+
+    func testStreamTextStillParsesAsDelta() {
+        XCTAssertEqual(OpenAIWire.parseStreamLine(#"data: {"choices":[{"delta":{"content":"Hi"}}]}"#), .delta("Hi"))
+        XCTAssertEqual(OpenAIWire.parseStreamLine("data: [DONE]"), .done)
+    }
+
+    func testStreamToolCallFragmentsAreAccumulatedByIndex() {
+        let lines = [
+            #"data: {"choices":[{"delta":{"tool_calls":[{"index":0,"id":"c1","type":"function","function":{"name":"board_list","arguments":""}}]}}]}"#,
+            #"data: {"choices":[{"delta":{"tool_calls":[{"index":0,"function":{"arguments":"{\"q\":"}}]}}]}"#,
+            #"data: {"choices":[{"delta":{"tool_calls":[{"index":1,"id":"c2","function":{"name":"board_add","arguments":"{}"}}]}}]}"#,
+            #"data: {"choices":[{"delta":{"tool_calls":[{"index":0,"function":{"arguments":"\"x\"}"}}]}}]}"#
+        ]
+        XCTAssertEqual(OpenAIWire.parseStreamLine(lines[0]),
+                       .toolCallDelta(index: 0, id: "c1", name: "board_list", argumentsFragment: ""))
+        var accumulator = OpenAIWire.ToolCallAccumulator()
+        for line in lines { OpenAIWire.parseStreamEvents(line).forEach { accumulator.add($0) } }
+        XCTAssertEqual(accumulator.calls, [
+            OpenAIWire.ToolCall(id: "c1", name: "board_list", argumentsJSON: #"{"q":"x"}"#),
+            OpenAIWire.ToolCall(id: "c2", name: "board_add", argumentsJSON: "{}")
+        ])
+    }
+
+    func testAccumulatorFillsMissingIdAndEmptyArguments() {
+        var accumulator = OpenAIWire.ToolCallAccumulator()
+        accumulator.add(index: 0, id: nil, name: "ping", argumentsFragment: "")
+        XCTAssertEqual(accumulator.calls, [OpenAIWire.ToolCall(id: "call_0", name: "ping", argumentsJSON: "{}")])
+    }
+
+    func testStreamChunkWithTextAndToolCallGivesBothEvents() {
+        let line = #"data: {"choices":[{"delta":{"content":"ok","tool_calls":[{"index":0,"id":"c","function":{"name":"n","arguments":"{}"}}]}}]}"#
+        XCTAssertEqual(OpenAIWire.parseStreamEvents(line), [
+            .delta("ok"), .toolCallDelta(index: 0, id: "c", name: "n", argumentsFragment: "{}")
+        ])
+    }
+
+    func testParsesANonStreamingTurnWithToolCalls() throws {
+        let json = #"{"choices":[{"message":{"role":"assistant","content":null,"tool_calls":[{"id":"c1","type":"function","function":{"name":"board_list","arguments":"{\"q\":\"a\"}"}}]}}]}"#
+        let turn = try OpenAIWire.parseTurn(Data(json.utf8))
+        XCTAssertEqual(turn.text, "")
+        XCTAssertEqual(turn.toolCalls, [OpenAIWire.ToolCall(id: "c1", name: "board_list", argumentsJSON: #"{"q":"a"}"#)])
+    }
+
+    func testParsesANonStreamingTextTurn() throws {
+        let turn = try OpenAIWire.parseTurn(Data(#"{"choices":[{"message":{"content":"hello"}}]}"#.utf8))
+        XCTAssertEqual(turn, OpenAIWire.Turn(text: "hello", toolCalls: []))
+        XCTAssertThrowsError(try OpenAIWire.parseTurn(Data(#"{"choices":[{"message":{"content":null}}]}"#.utf8)))
+    }
 }
+
+// swiftlint:enable line_length

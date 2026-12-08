@@ -15,12 +15,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     /// Turso URL or token change. See `stores(settings:debug:)`.
     private var stores: Stores?
     private var storesConfig: String?
+    /// External MCP server (opt-in). Started and stopped by `reconcileMCP`.
+    private var mcpServer: MCPHTTPServer?
+    private var mcpPort: Int?
+    private let externalAccess = ExternalAccessStatus()
 
     /// One database, three ports. Debug runs get one in-memory fake per port.
     private struct Stores {
         let work: any WorkStore
         let board: any BoardStore
         let history: any ChatHistoryStore
+        let checklist: any ChecklistStore
     }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
@@ -35,34 +40,30 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             store: debug.isActive ? InMemoryPreferencesStore(debug.preferences) : UserDefaultsPreferencesStore(),
             secrets: debug.isActive ? InMemorySecretStore() : KeychainSecretStore(),
             tursoSecrets: debug.isActive ? InMemorySecretStore() : KeychainSecretStore(service: "com.freya.app.turso", account: "auth-token"),
-            slackSecrets: debug.isActive ? InMemorySecretStore() : KeychainSecretStore(service: "com.freya.app.slack", account: "bot-token")
+            slackSecrets: debug.isActive ? InMemorySecretStore() : KeychainSecretStore(service: "com.freya.app.slack", account: "bot-token"),
+            mcpSecrets: debug.isActive ? InMemorySecretStore() : KeychainSecretStore(service: "com.freya.app.mcp", account: "bearer-token")
         )
 
         // Core.
         let metrics = ScreenMetricsProvider.current() ?? .placeholder
         let state = NotchState(geometry: NotchGeometry(metrics: metrics))
-        let client = OpenAICompatibleClient(settings: settings)
+        // AI tools: one registry feeds both the in-app assistant and the external MCP server.
+        // New capabilities are a new `AIToolProvider` registered below.
+        let tools = AIToolRegistry(isEnabled: { [weak settings] id in
+            settings?.preferences.aiTools.disabledProviders.contains(id) != true
+        })
+        let client = OpenAICompatibleClient(settings: settings, tools: tools)
         let chat = ChatSession(assistant: client)
         // Board and chat history are always stored locally. The work store flag and the Turso settings
         // only decide whether that same database is an embedded replica (read when it is created).
         let db = stores(settings: settings, debug: debug)
-        let board = BoardSession(store: db.board)
+        let board = BoardSession(store: db.board, checklist: db.checklist)
+        tools.register(BoardToolbox(board: board))
+        externalAccess.groups = tools.groups
         let history = ChatHistorySession(store: db.history, chat: chat)
         let teleprompter = TeleprompterSession(settings: settings)
         let (slack, slackShare) = makeSlack(settings: settings, debug: debug)
-        let conversation = ConversationSession(
-            dictation: DictationSession(recognizer: RoutingRecognizer(
-                apple: AppleSpeechRecognizer(),
-                openAI: OpenAIRecognizer(settings: settings),
-                engine: { [weak settings] in settings?.preferences.features.voiceEngine ?? .openAI },
-                openAIAvailable: { [weak settings] in settings?.hasToken == true || settings?.preferences.ai.provider == .compatible })),
-            chat: chat,
-            speaker: RoutingSynthesizer(
-                apple: AppleSpeechSynthesizer(),
-                openAI: OpenAISynthesizer(settings: settings),
-                engine: { [weak settings] in settings?.preferences.features.voiceEngine ?? .openAI }),
-            speaksReplies: { [weak settings] in settings?.preferences.features.speakReplies ?? false },
-            language: { [weak settings] in settings?.preferences.features.dictationLanguage.nilIfEmpty })
+        let conversation = makeConversation(settings: settings, chat: chat)
 
         // Adapters.
         let window = NotchWindowController(state: state,
@@ -114,6 +115,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         func applyPushKey(_ features: FeatureFlags) { pushKeys.key = features.dictation ? features.pushToTalk : .off }
         applyPushKey(settings.preferences.features)
         settings.onChange = { [weak interactor, weak window, weak self] in
+            self?.reconcileMCP(tools: tools, debug: debug)
             interactor?.apply($0)
             if let self { self.pushKeys.key = $0.features.dictation ? $0.features.pushToTalk : .off }
             window?.setHiddenFromCapture($0.features.hideFromScreenSharing)
@@ -130,11 +132,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             settingsWindow?.show()
         }
 
+        settings.onMCPTokenRotated = { [weak self] in self?.reconcileMCP(tools: tools, debug: debug) }
+        settings.refreshMCPTokenState()
+
         window.show()
         (self.window, self.interactor) = (window, interactor)
         self.settingsWindow = settingsWindow
         self.mainWindow = mainWindow
         self.settings = settings
+        reconcileMCP(tools: tools, debug: debug) // needs `self.settings`
 
         runDebugScript(debug, interactor: interactor, chat: chat, teleprompter: teleprompter)
         // The main window is the entry point. Debug runs only open it with --debug-main.
@@ -162,6 +168,58 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         return false
     }
 
+    private func makeConversation(settings: AppSettings, chat: ChatSession) -> ConversationSession {
+        ConversationSession(
+            dictation: DictationSession(recognizer: RoutingRecognizer(
+                apple: AppleSpeechRecognizer(),
+                openAI: OpenAIRecognizer(settings: settings),
+                engine: { [weak settings] in settings?.preferences.features.voiceEngine ?? .openAI },
+                openAIAvailable: { [weak settings] in settings?.hasToken == true || settings?.preferences.ai.provider == .compatible })),
+            chat: chat,
+            speaker: RoutingSynthesizer(
+                apple: AppleSpeechSynthesizer(),
+                openAI: OpenAISynthesizer(settings: settings),
+                engine: { [weak settings] in settings?.preferences.features.voiceEngine ?? .openAI }),
+            speaksReplies: { [weak settings] in settings?.preferences.features.speakReplies ?? false },
+            language: { [weak settings] in settings?.preferences.features.dictationLanguage.nilIfEmpty })
+    }
+
+    /// Starts, restarts or stops the external MCP server so it matches the settings. Never runs in debug
+    /// runs, and never without a token.
+    private func reconcileMCP(tools: AIToolRegistry, debug: DebugOptions) {
+        guard let settings else { return }
+        let config = settings.preferences.aiTools
+        let wanted = config.externalEnabled && !debug.isActive && settings.mcpToken()?.isEmpty == false
+        if !wanted {
+            mcpServer?.stop()
+            mcpServer = nil
+            mcpPort = nil
+            externalAccess.state = .stopped
+            return
+        }
+        if mcpServer != nil, mcpPort == config.port { return }
+        mcpServer?.stop()
+        let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "0"
+        let server = MCPHTTPServer(handler: MCPHandler(tools: tools, version: version),
+                                   token: { [weak settings] in settings?.mcpToken() })
+        server.onStateChange = { [weak self] state in
+            switch state {
+            case .stopped: self?.externalAccess.state = .stopped
+            case .running(let port): self?.externalAccess.state = .running(port: port)
+            case .failed(let message): self?.externalAccess.state = .failed(message)
+            }
+        }
+        do {
+            try server.start(port: config.port)
+            mcpServer = server
+            mcpPort = config.port
+        } catch {
+            externalAccess.state = .failed(error.localizedDescription)
+            mcpServer = nil
+            mcpPort = nil
+        }
+    }
+
     private func makeSlack(settings: AppSettings, debug: DebugOptions) -> (any SlackPort, SlackShareSession) {
         let slack: any SlackPort = debug.isActive ? InMemorySlack() : SlackWebAPIClient(settings: settings)
         let share = SlackShareSession(slack: slack,
@@ -173,11 +231,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private func makeMainWindow(settings: AppSettings, board: BoardSession, history: ChatHistorySession,
                                 slack: any SlackPort, slackShare: SlackShareSession,
                                 settingsWindow: SettingsWindowController, interactor: NotchInteractor) -> MainWindowController {
-        MainWindowController { [settings, weak settingsWindow, weak interactor] in
+        let access = externalAccess
+        return MainWindowController { [settings, weak settingsWindow, weak interactor] in
             AnyView(MainView(features: settings.preferences.features,
                              board: board,
                              history: history,
                              settings: settings,
+                             externalAccess: access,
                              slackShare: slackShare,
                              onOpenSettings: { settingsWindow?.show() },
                              onOpenInNotch: {
@@ -201,11 +261,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
         let built: Stores
         if debug.isActive {
-            built = Stores(work: InMemoryWorkStore(), board: InMemoryBoardStore(), history: InMemoryChatHistoryStore())
+            built = Stores(work: InMemoryWorkStore(), board: InMemoryBoardStore(), history: InMemoryChatHistoryStore(),
+                           checklist: InMemoryChecklistStore())
         } else {
             let remote = url.flatMap { url in token.flatMap { $0.isEmpty ? nil : (url: url, authToken: $0) } }
             let libsql = LibsqlWorkStore(remote: remote)
-            built = Stores(work: libsql, board: libsql, history: libsql)
+            built = Stores(work: libsql, board: libsql, history: libsql, checklist: libsql)
         }
         stores = built
         storesConfig = config

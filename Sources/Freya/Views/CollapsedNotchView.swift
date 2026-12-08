@@ -1,7 +1,8 @@
 import SwiftUI
 
 /// Collapsed content: a status dot centered in the right "ear", beside the camera housing.
-/// Gray: inactive. Green: working (pulses). Orange: needs attention (an error or an unread reply).
+/// Inactive: the colour picked in Settings > Personalization (white by default). Green: working (pulses).
+/// Orange: needs attention (an error or an unread reply).
 struct CollapsedNotchView: View {
     let state: DotState
 
@@ -15,7 +16,7 @@ struct CollapsedNotchView: View {
 
     private var dotColor: NSColor {
         switch state {
-        case .inactive: .systemGray
+        case .inactive: NSColor(settings.preferences.personalization.dotColor.color)
         case .working: .systemGreen
         case .attention: .systemOrange
         }

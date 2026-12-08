@@ -6,6 +6,7 @@ struct MainView: View {
     let board: BoardSession
     let history: ChatHistorySession
     let settings: AppSettings
+    let externalAccess: ExternalAccessStatus
     let slackShare: SlackShareSession
     let onOpenSettings: () -> Void
     let onOpenInNotch: () -> Void
@@ -46,6 +47,7 @@ struct MainView: View {
             ChatHistoryView(history: history, onOpenInNotch: onOpenInNotch)
         case .integrations:
             IntegrationsView(settings: settings,
+                             externalAccess: externalAccess,
                              share: slackShare,
                              checkConnection: checkSlack,
                              onShareBoardSummary: shareSummary)

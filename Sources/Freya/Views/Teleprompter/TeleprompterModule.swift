@@ -129,8 +129,8 @@ struct TeleprompterModuleView: View {
     private var controls: some View {
         HStack(spacing: 14) {
             control("arrow.counterclockwise", label: "Restart") { session.restart() }
-            control(session.isFinished ? "arrow.counterclockwise.circle.fill" : (session.isPlaying ? "pause.fill" : "play.fill"),
-                    label: session.isPlaying ? "Pause" : "Play", size: 15) { session.togglePlay() }
+            control(session.isFinished ? "arrow.counterclockwise.circle.fill" : (session.isRunning ? "pause.fill" : "play.fill"),
+                    label: session.isRunning ? "Pause" : "Play", size: 15) { session.togglePlay() }
 
             HStack(spacing: 6) {
                 control("minus", label: "Slower") { session.changeSpeed(by: -1) }
@@ -142,6 +142,11 @@ struct TeleprompterModuleView: View {
             }
 
             Spacer()
+            if session.isWaiting {
+                Text("Starting…")
+                    .font(.system(size: 11, weight: .medium))
+                    .foregroundStyle(.white.opacity(0.6))
+            }
             control("pencil", label: "Edit script") { session.edit() }
         }
         .frame(height: 24)

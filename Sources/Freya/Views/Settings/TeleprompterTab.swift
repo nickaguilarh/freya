@@ -32,10 +32,20 @@ struct TeleprompterTab: View {
                         Text(String(format: "%.2g×", config.speed)).monospacedDigit().frame(width: 64, alignment: .trailing)
                     }
                 }
+                LabeledContent("Start delay") {
+                    HStack {
+                        Slider(value: settings.binding(\.teleprompter.startDelay), in: TeleprompterConfig.startDelayRange,
+                               step: TeleprompterConfig.startDelayStep)
+                        Text(config.startDelay == 0 ? "None" : String(format: "%.1f s", config.startDelay))
+                            .monospacedDigit().frame(width: 64, alignment: .trailing)
+                    }
+                }
             }
 
             Section {
                 Text("Write or paste your script in the notch: open it and choose the teleprompter with the icon next to the camera. While reading, Space plays or pauses, the up and down arrows change the speed, and Escape closes the notch.")
+                    .font(.caption).foregroundStyle(.secondary)
+                Text("The start delay is the pause between pressing play and the text beginning to move; the line being read stays at the vertical centre.")
                     .font(.caption).foregroundStyle(.secondary)
             }
         }
