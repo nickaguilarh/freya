@@ -1,5 +1,4 @@
 import XCTest
-@testable import Freya
 
 final class MarkdownTextTests: XCTestCase {
     func testBoldMarkersAreRemovedAndStyled() {
