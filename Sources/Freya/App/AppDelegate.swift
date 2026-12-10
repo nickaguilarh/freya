@@ -25,6 +25,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let work: any WorkStore
         let board: any BoardStore
         let history: any ChatHistoryStore
+        let search: any ChatSearchStore
         let checklist: any ChecklistStore
         let automation: any AutomationStore
         let project: any ProjectStore
@@ -65,7 +66,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let teleprompter = TeleprompterSession(settings: settings)
         let (slack, slackShare) = makeSlack(settings: settings, debug: debug, tools: tools)
         let stack = AutomationComposition.make(settings: settings, debug: debug, db: db, board: board, chat: chat, slack: slack,
-                                               client: client, tools: tools)
+                                               client: client, tools: tools, currentChat: { [weak history] in history?.currentID })
         externalAccess.groups = tools.groups
         let conversation = makeConversation(settings: settings, chat: chat)
 
@@ -174,7 +175,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 apple: AppleSpeechRecognizer(),
                 openAI: OpenAIRecognizer(settings: settings),
                 engine: { [weak settings] in settings?.preferences.features.voiceEngine ?? .openAI },
-                openAIAvailable: { [weak settings] in settings?.hasToken == true || settings?.preferences.ai.provider == .compatible })),
+                openAIAvailable: { [weak settings] in settings?.hasToken == true || settings?.preferences.ai.provider == .compatible }),
+                pause: { [weak settings] in settings?.preferences.features.dictationPause ?? FeatureFlags.defaultDictationPause }),
             chat: chat,
             speaker: RoutingSynthesizer(
                 apple: AppleSpeechSynthesizer(),
@@ -318,12 +320,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
         let built: Stores
         if debug.isActive {
-            built = Stores(work: InMemoryWorkStore(), board: InMemoryBoardStore(), history: InMemoryChatHistoryStore(),
+            let memory = InMemoryChatHistoryStore()
+            built = Stores(work: InMemoryWorkStore(), board: InMemoryBoardStore(), history: memory, search: memory,
                            checklist: InMemoryChecklistStore(), automation: InMemoryAutomationStore(), project: InMemoryProjectStore())
         } else {
             let remote = url.flatMap { url in token.flatMap { $0.isEmpty ? nil : (url: url, authToken: $0) } }
             let libsql = LibsqlWorkStore(remote: remote)
-            built = Stores(work: libsql, board: libsql, history: libsql, checklist: libsql, automation: libsql, project: libsql)
+            built = Stores(work: libsql, board: libsql, history: libsql, search: libsql, checklist: libsql, automation: libsql, project: libsql)
         }
         stores = built
         storesConfig = config

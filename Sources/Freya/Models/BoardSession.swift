@@ -188,6 +188,11 @@ final class BoardSession {
         allChecklistItems.filter { $0.cardID == cardID }.sorted { $0.position < $1.position }
     }
 
+    /// The first item still to do, in order: what the card shows so it can be ticked without opening it.
+    func nextChecklistItem(of cardID: UUID) -> ChecklistItem? {
+        checklist(for: cardID).first { !$0.isDone }
+    }
+
     /// Done items over total items, or nil when the card has no checklist.
     func progress(of cardID: UUID) -> Double? {
         let items = allChecklistItems.filter { $0.cardID == cardID }

@@ -73,6 +73,14 @@ struct AISettingsTab: View {
             }
 
             modelRow
+            if !isCompatible, AIConfig.supportsReasoning(model: settings.preferences.ai.model) {
+                Picker("Reasoning", selection: settings.binding(\.ai.reasoningEffort)) {
+                    ForEach(AIConfig.ReasoningEffort.allCases, id: \.self) { Text($0.label).tag($0) }
+                }
+                Text("How long the model thinks before answering. Higher is slower and costs more. Not every model accepts every level; "
+                     + "the server says so if it does not.")
+                    .font(.caption).foregroundStyle(.secondary)
+            }
             if models.isEmpty, catalogState == .idle, !isCompatible {
                 Text("Save a valid API key to choose from the available models.")
                     .font(.caption).foregroundStyle(.secondary)

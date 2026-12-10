@@ -22,6 +22,8 @@ final class DictationSession {
 
     @ObservationIgnored private let recognizer: SpeechRecognizing
     @ObservationIgnored private let silenceTimeout: TimeInterval
+    /// Overrides `silenceTimeout` when set; read every time, so a change in Settings applies to the next phrase.
+    @ObservationIgnored private let pause: (() -> TimeInterval)?
     /// How long to wait for the first words before giving up.
     @ObservationIgnored private let noSpeechTimeout: TimeInterval
     /// Language to recognize; the UI sets it from Settings before each dictation.
@@ -31,7 +33,9 @@ final class DictationSession {
     /// Ignores callbacks from a dictation that already ended.
     @ObservationIgnored private var generation = 0
 
-    init(recognizer: SpeechRecognizing, silenceTimeout: TimeInterval = 1.8, noSpeechTimeout: TimeInterval = 8, locale: Locale = .current) {
+    init(recognizer: SpeechRecognizing, silenceTimeout: TimeInterval = 1.8, noSpeechTimeout: TimeInterval = 8, pause: (() -> TimeInterval)? = nil,
+         locale: Locale = .current) {
+        self.pause = pause
         self.noSpeechTimeout = noSpeechTimeout
         self.recognizer = recognizer
         self.silenceTimeout = silenceTimeout
@@ -117,7 +121,7 @@ final class DictationSession {
 
     private func restartSilenceTimer(after delay: TimeInterval? = nil) {
         silenceTask?.cancel()
-        let delay = delay ?? silenceTimeout
+        let delay = delay ?? pause?() ?? silenceTimeout
         silenceTask = Task { [weak self] in
             try? await Task.sleep(for: .seconds(delay))
             guard !Task.isCancelled else { return }

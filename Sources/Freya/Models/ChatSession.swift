@@ -40,6 +40,13 @@ struct ChatMessage: Identifiable, Equatable {
 @MainActor
 protocol AssistantPort: AnyObject {
     func reply(to history: [ChatMessage]) -> AsyncThrowingStream<String, Error>
+    /// How the last reply was produced (the tools it called), for the history. Nil when it used none.
+    /// Read once after a reply finishes; reading clears it.
+    func takeToolContext() -> String?
+}
+
+extension AssistantPort {
+    func takeToolContext() -> String? { nil }
 }
 
 /// Use case: one conversation with the assistant.
@@ -144,7 +151,10 @@ final class ChatSession {
         }
 
         func commitReply() {
-            if let index = replyIndex { onMessageCommitted?(messages[index]) }
+            if let index = replyIndex {
+                if messages[index].context == nil { messages[index].context = assistant.takeToolContext() }
+                onMessageCommitted?(messages[index])
+            }
         }
 
         do {

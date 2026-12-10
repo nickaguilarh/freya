@@ -60,7 +60,8 @@ enum OpenAIWire {
     enum WireMessage: Equatable {
         case user(String)
         case assistant(String)
-        case assistantToolCalls(text: String, calls: [ToolCall])
+        /// `raw` holds the model's output items as JSON (Responses API), replayed as they came.
+        case assistantToolCalls(text: String, calls: [ToolCall], raw: [String] = [])
         case tool(callID: String, content: String)
     }
 
@@ -68,6 +69,8 @@ enum OpenAIWire {
     struct Turn: Equatable {
         var text: String
         var toolCalls: [ToolCall]
+        /// The output items as JSON (Responses API only).
+        var raw: [String] = []
     }
 
     /// Joins `delta.toolCalls` fragments by index into whole calls.
@@ -127,7 +130,8 @@ enum OpenAIWire {
     static func makeChatRequest(config: AssistantRequestConfig,
                                 token: String?,
                                 messages wireMessages: [WireMessage],
-                                tools: [AIToolSpec]) throws -> URLRequest {
+                                tools: [AIToolSpec],
+                                reasoningEffort: String? = nil) throws -> URLRequest {
         var request = URLRequest(url: try endpoint(config: config, token: token, path: "chat/completions"))
         request.httpMethod = "POST"
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
@@ -142,7 +146,7 @@ enum OpenAIWire {
                 messages.append(["role": "user", "content": text])
             case .assistant(let text):
                 messages.append(["role": "assistant", "content": text])
-            case .assistantToolCalls(let text, let calls):
+            case .assistantToolCalls(let text, let calls, _):
                 let content: Any = text.isEmpty ? NSNull() : text
                 let wireCalls: [[String: Any]] = calls.map { call in
                     ["id": call.id, "type": "function",
@@ -156,6 +160,7 @@ enum OpenAIWire {
 
         var body: [String: Any] = ["model": config.model, "messages": messages, "stream": config.stream]
         if !tools.isEmpty { body["tools"] = tools.map(toolDefinition) }
+        if let reasoningEffort { body["reasoning_effort"] = reasoningEffort }
         request.httpBody = try JSONSerialization.data(withJSONObject: body)
         return authorize(request, token: token)
     }
@@ -177,7 +182,7 @@ enum OpenAIWire {
     }
 
     /// Validates the base URL (and the token when one is required) before anything is built.
-    private static func endpoint(config: AssistantRequestConfig, token: String?, path: String) throws -> URL {
+    static func endpoint(config: AssistantRequestConfig, token: String?, path: String) throws -> URL {
         try validate(baseURL: config.baseURL)
         if config.requiresToken && (token?.isEmpty ?? true) { throw AssistantError.missingToken }
         let base = config.baseURL.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -188,7 +193,7 @@ enum OpenAIWire {
 
     /// Adds the bearer token. Only reached after `endpoint` validated the URL, so a token is never
     /// attached to a malformed or insecure one.
-    private static func authorize(_ request: URLRequest, token: String?) -> URLRequest {
+    static func authorize(_ request: URLRequest, token: String?) -> URLRequest {
         var request = request
         if let token, !token.isEmpty {
             request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")

@@ -26,7 +26,7 @@ final class SettingsWindowController: NSObject, NSWindowDelegate {
 
     func show() {
         if window == nil {
-            let window = NSWindow(contentViewController: NSHostingController(rootView: makeContent { [weak self] in self?.paneChanged($0) }))
+            let window = EscapableWindow(contentViewController: NSHostingController(rootView: makeContent { [weak self] in self?.paneChanged($0) }))
             // Sidebar window like System Settings: content runs under a transparent title bar.
             window.styleMask = [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView]
             window.title = title
@@ -51,5 +51,13 @@ final class SettingsWindowController: NSObject, NSWindowDelegate {
     func windowWillClose(_ notification: Notification) {
         // Back to an agent app (no Dock icon) once no window is left.
         if let window { RegularActivation.closed(window) }
+    }
+}
+
+/// A window that closes on Escape, as the macOS settings do. Escape reaches it only when nothing in front
+/// (a sheet, a popover, an open menu or a text field being edited) used it first.
+private final class EscapableWindow: NSWindow {
+    override func cancelOperation(_ sender: Any?) {
+        performClose(sender)
     }
 }

@@ -128,6 +128,8 @@ struct BoardView: View {
             canDelete: session.columns.count > 1,
             boardColumns: session.columns,
             progressOf: { session.progress(of: $0) },
+            nextItemOf: { session.nextChecklistItem(of: $0) },
+            onToggleItem: { id in Task { await session.toggleChecklistItem(id: id) } },
             onAddCard: { title in Task { await session.addCard(title: title, to: id) } },
             onEditCard: { edit($0, isNew: false) },
             onDeleteCard: { cardID in Task { await session.deleteCard(id: cardID) } },

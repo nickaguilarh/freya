@@ -9,6 +9,9 @@
 /* Begin PBXBuildFile section */
 		C5A1B2C3D4E5F60718293A01 /* AutomationForm.swift in Sources */ = {isa = PBXBuildFile; fileRef = B3FDE42E10F3E692D6C9C44C /* AutomationForm.swift */; };
 		C4A1B2C3D4E5F60718293A02 /* AutomationTrace.swift in Sources */ = {isa = PBXBuildFile; fileRef = C4A1B2C3D4E5F60718293A01 /* AutomationTrace.swift */; };
+		C5B1B2C3D4E5F60718293B02 /* ChatHistoryToolbox.swift in Sources */ = {isa = PBXBuildFile; fileRef = C5B1B2C3D4E5F60718293B01 /* ChatHistoryToolbox.swift */; };
+		C5B1B2C3D4E5F60718293B03 /* ChatHistoryToolbox.swift in Sources */ = {isa = PBXBuildFile; fileRef = C5B1B2C3D4E5F60718293B01 /* ChatHistoryToolbox.swift */; };
+		C5B1B2C3D4E5F60718293B05 /* ChatMemoryTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C5B1B2C3D4E5F60718293B04 /* ChatMemoryTests.swift */; };
 		C4A1B2C3D4E5F60718293A03 /* AutomationTrace.swift in Sources */ = {isa = PBXBuildFile; fileRef = C4A1B2C3D4E5F60718293A01 /* AutomationTrace.swift */; };
 		C4A1B2C3D4E5F60718293A05 /* AutomationRunDetailsSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = C4A1B2C3D4E5F60718293A04 /* AutomationRunDetailsSheet.swift */; };
 		C4A1B2C3D4E5F60718293A07 /* AutomationTraceTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C4A1B2C3D4E5F60718293A06 /* AutomationTraceTests.swift */; };
@@ -35,6 +38,8 @@
 		1EF19792F2EA37930436B38E /* Dictation.swift in Sources */ = {isa = PBXBuildFile; fileRef = 30801F5EF1C49F8B125960C3 /* Dictation.swift */; };
 		22386E9CCA012336571F6397 /* TeleprompterTab.swift in Sources */ = {isa = PBXBuildFile; fileRef = 26DEB365B0CC01068BC1FCD0 /* TeleprompterTab.swift */; };
 		27C3D3339A6D4BD4EE77A308 /* OpenAIWire.swift in Sources */ = {isa = PBXBuildFile; fileRef = 41C8A284CA2417E00D1FFDF8 /* OpenAIWire.swift */; };
+		C6C1B2C3D4E5F60718293C02 /* OpenAIResponsesWire.swift in Sources */ = {isa = PBXBuildFile; fileRef = C6C1B2C3D4E5F60718293C01 /* OpenAIResponsesWire.swift */; };
+		C6C1B2C3D4E5F60718293C03 /* OpenAIResponsesWire.swift in Sources */ = {isa = PBXBuildFile; fileRef = C6C1B2C3D4E5F60718293C01 /* OpenAIResponsesWire.swift */; };
 		289C376149B6802C92EBEE65 /* NotchState.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1BEA7FDBD19715728C50969F /* NotchState.swift */; };
 		2A623BFE288DAFAB6BA85DCA /* AppIcon.icns in Resources */ = {isa = PBXBuildFile; fileRef = EE0F8A590C705D4FF0ED0D63 /* AppIcon.icns */; };
 		2DAD3729A4F995A7B1075A87 /* AppDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 994BAC688C9EA6B59B3631DA /* AppDelegate.swift */; };
@@ -303,6 +308,8 @@
 
 /* Begin PBXFileReference section */
 		C4A1B2C3D4E5F60718293A01 /* AutomationTrace.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = AutomationTrace.swift; sourceTree = "<group>"; };
+		C5B1B2C3D4E5F60718293B01 /* ChatHistoryToolbox.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = ChatHistoryToolbox.swift; sourceTree = "<group>"; };
+		C5B1B2C3D4E5F60718293B04 /* ChatMemoryTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = ChatMemoryTests.swift; sourceTree = "<group>"; };
 		C4A1B2C3D4E5F60718293A04 /* AutomationRunDetailsSheet.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = Automations/AutomationRunDetailsSheet.swift; sourceTree = "<group>"; };
 		C4A1B2C3D4E5F60718293A06 /* AutomationTraceTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = AutomationTraceTests.swift; sourceTree = "<group>"; };
 		C3A1B2C3D4E5F60718293A01 /* SlackMCPPort.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = SlackMCPPort.swift; sourceTree = "<group>"; };
@@ -350,6 +357,7 @@
 		413E95DF0A4055B5E5F40409 /* ChatSessionTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = ChatSessionTests.swift; sourceTree = "<group>"; };
 		418AC33F73FA2D0755891E85 /* StatusDot.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = StatusDot.swift; sourceTree = "<group>"; };
 		41C8A284CA2417E00D1FFDF8 /* OpenAIWire.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = OpenAIWire.swift; sourceTree = "<group>"; };
+		C6C1B2C3D4E5F60718293C01 /* OpenAIResponsesWire.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = OpenAIResponsesWire.swift; sourceTree = "<group>"; };
 		421540BE58E52D7846B307C7 /* FreyaTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = FreyaTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		4284993A455FC3FCAC3F6351 /* AboutTab.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = AboutTab.swift; sourceTree = "<group>"; };
 		4409396F991E627986E9242D /* FeaturesTab.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = FeaturesTab.swift; sourceTree = "<group>"; };
@@ -750,6 +758,7 @@
 				B82B674F96DEB5E3F58A6EEF /* AssistantAutomationRunnerTests.swift */,
 				DF3C636054C436816FEC1FC9 /* AutomationSessionTests.swift */,
 				C4A1B2C3D4E5F60718293A06 /* AutomationTraceTests.swift */,
+				C5B1B2C3D4E5F60718293B04 /* ChatMemoryTests.swift */,
 				B84C226B04CB7575FD65CF8D /* AutomationTemplatesTests.swift */,
 				A61302D80EB46D513BB5B1E2 /* AutomationToolboxTests.swift */,
 				590F4AEAEA2BA7FDB5D25BB8 /* BoardTransferTests.swift */,
@@ -797,6 +806,7 @@
 				FDFDF6AB71F10FC6AA921FA0 /* AutomationScheduleDescription.swift */,
 				CFF239F79FDE4ACE7F712A47 /* AutomationSession.swift */,
 				C4A1B2C3D4E5F60718293A01 /* AutomationTrace.swift */,
+				C5B1B2C3D4E5F60718293B01 /* ChatHistoryToolbox.swift */,
 				52BB2A7548F9A3CDFDF17A63 /* AutomationTemplates.swift */,
 				00C7F75503F3969972B2A275 /* AutomationToolbox.swift */,
 				661BCB030D515ADE78061E15 /* BoardExporter.swift */,
@@ -853,6 +863,7 @@
 				1BEA7FDBD19715728C50969F /* NotchState.swift */,
 				95C275D68FBB7B178A9ACA99 /* NotchStateMachine.swift */,
 				41C8A284CA2417E00D1FFDF8 /* OpenAIWire.swift */,
+				C6C1B2C3D4E5F60718293C01 /* OpenAIResponsesWire.swift */,
 				E4A3205ECB329409F91FB5D1 /* Preferences.swift */,
 				1F97A774481E4F0625962D56 /* PushToTalk.swift */,
 				812A4C52EA241F99A8AC6062 /* ScreenMetrics.swift */,
@@ -1110,6 +1121,7 @@
 				1502C7E4CFB91C2E3692D682 /* AutomationScheduleDescription.swift in Sources */,
 				1BA5BFD13DF8ECE81BE28F0A /* AutomationSession.swift in Sources */,
 				C4A1B2C3D4E5F60718293A02 /* AutomationTrace.swift in Sources */,
+				C5B1B2C3D4E5F60718293B02 /* ChatHistoryToolbox.swift in Sources */,
 				C4A1B2C3D4E5F60718293A05 /* AutomationRunDetailsSheet.swift in Sources */,
 				A8EFE1ABCA1BFCE54DB0F035 /* AutomationTemplates.swift in Sources */,
 				F3CB848898FED7D365B4D5BA /* AutomationToolbox.swift in Sources */,
@@ -1202,6 +1214,7 @@
 				289C376149B6802C92EBEE65 /* NotchState.swift in Sources */,
 				CF3B97ED13B74EDB6F7AB62C /* NotchStateMachine.swift in Sources */,
 				27C3D3339A6D4BD4EE77A308 /* OpenAIWire.swift in Sources */,
+				C6C1B2C3D4E5F60718293C02 /* OpenAIResponsesWire.swift in Sources */,
 				587F2D0A5F055166C989ED2C /* Preferences.swift in Sources */,
 				48337E1591D98BCAA5FA19CE /* PushToTalk.swift in Sources */,
 				365B220B1C2CC950B8A700B9 /* ScreenMetrics.swift in Sources */,
@@ -1256,6 +1269,7 @@
 				11D5A9BE10CD8C791F7BB545 /* AutomationScheduleDescription.swift in Sources */,
 				D2FC3D3EB5E55720469197A0 /* AutomationSession.swift in Sources */,
 				C4A1B2C3D4E5F60718293A03 /* AutomationTrace.swift in Sources */,
+				C5B1B2C3D4E5F60718293B03 /* ChatHistoryToolbox.swift in Sources */,
 				C5A1B2C3D4E5F60718293A01 /* AutomationForm.swift in Sources */,
 				80ECB21BD1F72F40149A84D4 /* AutomationTemplates.swift in Sources */,
 				00E535CD1E752E5AC4BD2C55 /* AutomationToolbox.swift in Sources */,
@@ -1281,6 +1295,7 @@
 				BB0865A816E4112EA3AB3873 /* AssistantAutomationRunnerTests.swift in Sources */,
 				5A6510B9DF843CA5EB61862A /* AutomationSessionTests.swift in Sources */,
 				C4A1B2C3D4E5F60718293A07 /* AutomationTraceTests.swift in Sources */,
+				C5B1B2C3D4E5F60718293B05 /* ChatMemoryTests.swift in Sources */,
 				2D22D338EF8DBB724F3E8CC1 /* AutomationTemplatesTests.swift in Sources */,
 				41F549700BD647F3951A6C86 /* AutomationToolboxTests.swift in Sources */,
 				DCFBFFFEC608DD333CF48154 /* BoardTransferTests.swift in Sources */,
@@ -1355,6 +1370,7 @@
 				0F06FAB76F631E3FC77AB23D /* NotchState.swift in Sources */,
 				7EBB32A78BD2737DE3FB5226 /* NotchStateMachine.swift in Sources */,
 				72F08867B4CB0030DBD7AD60 /* OpenAIWire.swift in Sources */,
+				C6C1B2C3D4E5F60718293C03 /* OpenAIResponsesWire.swift in Sources */,
 				C2392414868EAF6A2C5BB5E2 /* Preferences.swift in Sources */,
 				681E6E8DFBC4129A596D6DAE /* PushToTalk.swift in Sources */,
 				098233A70E2414EEF39DB39A /* ScreenMetrics.swift in Sources */,

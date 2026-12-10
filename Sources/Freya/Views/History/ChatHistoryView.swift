@@ -8,6 +8,7 @@ struct ChatHistoryView: View {
     @State private var selection: UUID?
     @State private var search = ""
     @State private var preview: [ChatMessage] = []
+    @State private var exported = false
     @State private var isLoadingPreview = false
     @State private var renameTarget: UUID?
     @State private var renameText = ""
@@ -74,7 +75,7 @@ struct ChatHistoryView: View {
     /// In the view, not a window toolbar: a toolbar makes the title bar taller and moves the traffic lights
     /// away from where every other section has them.
     private var actionBar: some View {
-        HStack(spacing: 4) {
+        HStack(spacing: 8) {
             Text("Chat history").font(.title3.weight(.semibold))
             Spacer()
             Button {
@@ -93,11 +94,28 @@ struct ChatHistoryView: View {
                     onOpenInNotch()
                 }
             } label: {
-                Label("Continue in notch", systemImage: "arrow.up.forward.app")
+                Label("Continue", systemImage: "arrow.up.forward.app")
             }
             .disabled(selection == nil)
             .keyboardShortcut(.return, modifiers: .command)
             .help("Continue this conversation in the notch (⌘↩)")
+
+            Button {
+                guard let selected else { return }
+                Task {
+                    let messages = await history.messages(for: selected.id)
+                    NSPasteboard.general.clearContents()
+                    NSPasteboard.general.setString(ChatExport.markdown(title: selected.title, messages: messages), forType: .string)
+                    exported = true
+                    try? await Task.sleep(for: .seconds(2))
+                    exported = false
+                }
+            } label: {
+                Label(exported ? "Copied" : "Export", systemImage: exported ? "checkmark" : "square.and.arrow.up")
+            }
+            .disabled(selection == nil)
+            .keyboardShortcut("e")
+            .help("Copy the whole conversation as Markdown (⌘E)")
 
             Button {
                 guard let selected else { return }
@@ -119,8 +137,8 @@ struct ChatHistoryView: View {
             .keyboardShortcut(.delete, modifiers: .command)
             .help("Delete the conversation (⌘⌫)")
         }
-        .labelStyle(.iconOnly).buttonStyle(.borderless).controlSize(.large)
-        .padding(.horizontal, 24).padding(.top, 22).padding(.bottom, 12)
+        .buttonStyle(.bordered).controlSize(.large)
+        .padding(.horizontal, 20).padding(.top, 6).padding(.bottom, 10)
     }
 
     // MARK: - Sidebar

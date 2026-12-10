@@ -72,7 +72,7 @@ final class LibsqlBoardHistoryTests: XCTestCase {
         XCTAssertEqual(columns, [todo])
 
         let connection = try Database(path.path).connect()
-        XCTAssertEqual(try userVersion(connection), 9)
+        XCTAssertEqual(try userVersion(connection), 10)
         var tables: [String] = []
         for row in try connection.query("SELECT name FROM sqlite_master WHERE type = 'table' ORDER BY name") {
             tables.append(try row.getString(0))
@@ -81,11 +81,11 @@ final class LibsqlBoardHistoryTests: XCTestCase {
     }
 
     func testFreshDatabaseIsAtLatestSchema() async throws {
-        XCTAssertEqual(LibsqlWorkStore.schemaVersion, 9)
+        XCTAssertEqual(LibsqlWorkStore.schemaVersion, 10)
         let store = LibsqlWorkStore(path: path)
         try await store.checkConnection()
         let connection = try Database(path.path).connect()
-        XCTAssertEqual(try userVersion(connection), 9)
+        XCTAssertEqual(try userVersion(connection), 10)
         let boards = try await store.boards()
         XCTAssertTrue(boards.isEmpty, "nothing is seeded by the store")
     }
@@ -146,7 +146,7 @@ final class LibsqlBoardHistoryTests: XCTestCase {
         XCTAssertEqual(cards.map(\.id), [cardID], "cards survive untouched")
 
         let connection = try Database(path.path).connect()
-        XCTAssertEqual(try userVersion(connection), 9)
+        XCTAssertEqual(try userVersion(connection), 10)
     }
 
     func testMigratingAV2DatabaseWithoutColumnsCreatesNoBoard() async throws {
@@ -437,7 +437,7 @@ final class LibsqlBoardHistoryTests: XCTestCase {
         let child = Board(id: UUID(), title: "child", colorHex: nil, position: 0, parentID: oldID, createdAt: date(0), updatedAt: date(0))
         try await store.save(child)
         let connection = try Database(path.path).connect()
-        XCTAssertEqual(try userVersion(connection), 9)
+        XCTAssertEqual(try userVersion(connection), 10)
         let reopened = try await LibsqlWorkStore(path: path).boards()
         XCTAssertEqual(reopened.first { $0.id == child.id }?.parentID, oldID)
     }

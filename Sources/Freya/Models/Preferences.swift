@@ -57,10 +57,39 @@ struct AIConfig: Codable, Equatable {
 
     static let openAIBaseURL = "https://api.openai.com/v1"
 
+    /// How much a reasoning model thinks before answering. `.auto` sends nothing: the model's own default.
+    enum ReasoningEffort: String, Codable, CaseIterable {
+        case auto, none, minimal, low, medium, high
+
+        var label: String {
+            switch self {
+            case .auto: "Automatic (model default)"
+            case .none: "None (fastest)"
+            case .minimal: "Minimal"
+            case .low: "Low"
+            case .medium: "Medium"
+            case .high: "High (slowest)"
+            }
+        }
+    }
+
+    /// Models that reason (gpt-5 family, o-series). Other models ignore or reject the setting, so it is not offered.
+    static func supportsReasoning(model: String) -> Bool {
+        let id = model.lowercased()
+        return id.hasPrefix("gpt-5") || ["o1", "o3", "o4"].contains { id.hasPrefix($0) }
+    }
+
     var provider: Provider = .openAI
     /// Used only with `.compatible` (Ollama, LM Studio, OpenRouter, Azure proxies…).
     var compatibleBaseURL = "http://localhost:11434/v1"
     var model = "gpt-4o-mini"
+    var reasoningEffort = ReasoningEffort.auto
+
+    /// What goes on the wire: nothing unless OpenAI is the provider, the model reasons and a level was chosen.
+    var effectiveReasoningEffort: String? {
+        guard provider == .openAI, reasoningEffort != .auto, Self.supportsReasoning(model: model) else { return nil }
+        return reasoningEffort.rawValue
+    }
 
     var baseURL: String { provider == .openAI ? Self.openAIBaseURL : compatibleBaseURL }
 
@@ -71,6 +100,7 @@ struct AIConfig: Codable, Equatable {
         provider = c.value(.provider, Provider.openAI)
         compatibleBaseURL = c.value(.compatibleBaseURL, "http://localhost:11434/v1")
         model = c.value(.model, "gpt-4o-mini")
+        reasoningEffort = c.value(.reasoningEffort, ReasoningEffort.auto)
     }
 }
 
@@ -219,6 +249,9 @@ struct FeatureFlags: Codable, Equatable {
     var streamReplies = true
     /// Microphone button in the prompt bar (speech to text).
     var dictation = true
+    /// Seconds of silence that end a phrase when dictating (1-6). Longer means fewer sentences cut in half.
+    var dictationPause = FeatureFlags.defaultDictationPause
+    static let defaultDictationPause = 3.0
     /// Send the prompt once the user stops talking.
     var dictationAutoSend = true
     /// In a voice conversation, read the reply aloud.
@@ -239,6 +272,9 @@ struct FeatureFlags: Codable, Equatable {
     var automations = true
     /// Automation results delivered to the chat carry how they were produced, so follow-up questions work.
     var automationChatContext = true
+    /// The assistant may look things up in your saved chats when the answer is not in the conversation (read-only;
+    /// nothing is added to the prompt unless it does).
+    var chatMemory = true
     /// Use external MCP servers as a client. Opt-in: stdio servers run local commands.
     var mcpClient = false
     /// Read and create calendar events (EventKit). Opt-in.
@@ -259,6 +295,7 @@ struct FeatureFlags: Codable, Equatable {
         hideFromScreenSharing = c.value(.hideFromScreenSharing, true)
         dictation = c.value(.dictation, true)
         dictationAutoSend = c.value(.dictationAutoSend, true)
+        dictationPause = min(max(c.value(.dictationPause, Self.defaultDictationPause), 1), 6)
         speakReplies = c.value(.speakReplies, false)
         pushToTalk = c.value(.pushToTalk, .rightOption)
         voiceEngine = c.value(.voiceEngine, .openAI)
@@ -269,6 +306,7 @@ struct FeatureFlags: Codable, Equatable {
         mainWindow = c.value(.mainWindow, true)
         automations = c.value(.automations, true)
         automationChatContext = c.value(.automationChatContext, true)
+        chatMemory = c.value(.chatMemory, true)
         mcpClient = c.value(.mcpClient, false)
         calendar = c.value(.calendar, false)
     }

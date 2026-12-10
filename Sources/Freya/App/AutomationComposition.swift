@@ -41,7 +41,8 @@ enum AutomationComposition {
     @MainActor
     // swiftlint:disable:next function_parameter_count
     static func make(settings: AppSettings, debug: DebugOptions, db: AppDelegate.Stores, board: BoardSession, chat: ChatSession,
-                     slack: any SlackPort, client: OpenAICompatibleClient, tools: AIToolRegistry) -> AutomationStack {
+                     slack: any SlackPort, client: OpenAICompatibleClient, tools: AIToolRegistry,
+                     currentChat: @escaping () -> UUID? = { nil }) -> AutomationStack {
         let notifications: any NotificationPort = debug.isActive ? InMemoryNotifications() : UserNotificationCenterAdapter()
         let calendar: any CalendarPort = debug.isActive ? InMemoryCalendar() : EventKitCalendar()
         let scheduler = TaskScheduler()
@@ -70,6 +71,9 @@ enum AutomationComposition {
         tools.register(AutomationToolbox(session: automations))
         tools.register(ShortcutProvider(session: automations))
         tools.register(ProjectToolbox(session: projects))
+        tools.register(ChatHistoryToolbox(history: db.history, search: db.search,
+                                          isEnabled: { [weak settings] in settings?.preferences.features.chatMemory ?? true },
+                                          currentChat: currentChat))
         tools.register(GitToolbox(history: debug.isActive ? InMemoryGitHistory() : GitCLIHistory(), projects: projects))
         tools.register(CalendarToolbox(calendar: calendar, isEnabled: { [weak settings] in settings?.preferences.features.calendar == true }))
 

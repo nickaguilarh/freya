@@ -41,8 +41,36 @@ protocol ChatHistoryStore: AnyObject, Sendable {
     func save(_ message: StoredMessage) async throws
 }
 
+/// One saved message found by a search.
+struct ChatSearchHit: Equatable, Sendable {
+    var conversationID: UUID
+    var title: String
+    var role: String
+    var at: Date
+    var snippet: String
+}
+
+/// Port: full-text search over the saved messages ("what did I say about OVH?"). A separate port from
+/// `ChatHistoryStore` so the history screen does not depend on a capability only the AI memory needs.
+protocol ChatSearchStore: AnyObject, Sendable {
+    /// Best matches first, never `error` messages. Words are matched as prefixes, accents and case ignored.
+    func searchMessages(query: String, limit: Int) async throws -> [ChatSearchHit]
+}
+
+enum ChatSearchQuery {
+    /// Lowercase words of 2+ letters or digits, without duplicates, at most 8.
+    static func terms(_ query: String) -> [String] {
+        var seen = Set<String>()
+        let words = query.folding(options: [.diacriticInsensitive, .caseInsensitive], locale: nil)
+            .split { !$0.isLetter && !$0.isNumber }
+            .map { String($0).lowercased() }
+            .filter { $0.count >= 2 && seen.insert($0).inserted }
+        return Array(words.prefix(8))
+    }
+}
+
 /// In-memory history for tests and `--debug-*` runs.
-final class InMemoryChatHistoryStore: ChatHistoryStore, @unchecked Sendable {
+final class InMemoryChatHistoryStore: ChatHistoryStore, ChatSearchStore, @unchecked Sendable {
     private let lock = NSLock()
     private var records: [UUID: ConversationRecord] = [:]
     private var stored: [UUID: StoredMessage] = [:]
@@ -76,4 +104,28 @@ final class InMemoryChatHistoryStore: ChatHistoryStore, @unchecked Sendable {
     }
 
     func save(_ message: StoredMessage) async throws { locked { stored[message.id] = message } }
+
+    /// Same contract as the SQL adapter: prefix match on any word, more distinct words first, then newest.
+    func searchMessages(query: String, limit: Int) async throws -> [ChatSearchHit] {
+        let terms = ChatSearchQuery.terms(query)
+        guard !terms.isEmpty else { return [] }
+        return locked {
+            let scored: [(message: StoredMessage, score: Int)] = stored.values.compactMap { message in
+                guard message.role != "error" else { return nil }
+                let words = Self.allWords(message.text)
+                let score = terms.filter { term in words.contains { $0.hasPrefix(term) } }.count
+                return score > 0 ? (message, score) : nil
+            }
+            return scored.sorted { ($0.score, $0.message.createdAt, $0.message.id.uuidString) > ($1.score, $1.message.createdAt, $1.message.id.uuidString) }
+                .prefix(max(limit, 0)).map { item in
+                    ChatSearchHit(conversationID: item.message.conversationID, title: records[item.message.conversationID]?.title ?? "",
+                                  role: item.message.role, at: item.message.createdAt, snippet: String(item.message.text.prefix(160)))
+                }
+        }
+    }
+
+    private static func allWords(_ text: String) -> [String] {
+        text.folding(options: [.diacriticInsensitive, .caseInsensitive], locale: nil)
+            .split { !$0.isLetter && !$0.isNumber }.map { String($0).lowercased() }
+    }
 }

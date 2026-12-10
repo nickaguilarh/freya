@@ -16,6 +16,9 @@ struct BoardColumnView: View {
     let boardColumns: [BoardColumn]
     /// Checklist progress of a card (0...1), `nil` when it has no items.
     let progressOf: (UUID) -> Double?
+    /// The next checklist item still to do on a card, and the tick that completes it.
+    let nextItemOf: (UUID) -> ChecklistItem?
+    let onToggleItem: (UUID) -> Void
 
     let onAddCard: (String) -> Void
     let onEditCard: (BoardCard) -> Void
@@ -100,7 +103,8 @@ struct BoardColumnView: View {
             moveDown: !isFiltering && index < cards.count - 1 ? { onShiftCard(card, 1) } : nil)
         return VStack(spacing: 4) {
             if dropBefore == card.id { insertionLine }
-            BoardCardView(card: card, isDone: column.isDone, progress: progressOf(card.id), columns: boardColumns, actions: actions)
+            BoardCardView(card: card, isDone: column.isDone, progress: progressOf(card.id), columns: boardColumns, actions: actions,
+                          nextItem: nextItemOf(card.id), onToggleItem: onToggleItem)
         }
         .draggable(BoardCardDragItem(id: card.id))
         .dropDestination(for: BoardCardDragItem.self) { items, _ in

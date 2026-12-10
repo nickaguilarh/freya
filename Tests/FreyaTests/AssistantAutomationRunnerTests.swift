@@ -49,7 +49,10 @@ private final class RunnerTools: AIToolRunning {
 final class AssistantAutomationRunnerTests: XCTestCase {
     private func makeRunner(tools: RunnerTools, assistantEnabled: Bool) -> (AssistantAutomationRunner, ProjectSession) {
         let settings = AppSettings(store: InMemoryPreferencesStore(), secrets: InMemorySecretStore(token: "sk-test"))
-        settings.update { $0.aiTools.assistantEnabled = assistantEnabled }
+        settings.update {
+            $0.aiTools.assistantEnabled = assistantEnabled
+            $0.ai.provider = .compatible
+        }
         let configuration = URLSessionConfiguration.ephemeral
         configuration.protocolClasses = [RunnerStub.self]
         RunnerStub.replies = []

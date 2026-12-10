@@ -13,8 +13,8 @@ struct WorkStoreError: LocalizedError {
 /// writes go to Turso, and `sync()` is called explicitly (on open and after each write) instead of polling.
 /// A sync that fails after a write never loses the write: the error is remembered and `checkConnection()`
 /// reports it. The SDK classes are not `Sendable`, so they are only touched from inside this actor.
-actor LibsqlWorkStore: WorkStore, BoardStore, ChatHistoryStore, ChecklistStore, AutomationStore, ProjectStore {
-    static let schemaVersion = 9
+actor LibsqlWorkStore: WorkStore, BoardStore, ChatHistoryStore, ChatSearchStore, ChecklistStore, AutomationStore, ProjectStore {
+    static let schemaVersion = 10
 
     static var defaultPath: URL {
         let base = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
@@ -90,6 +90,7 @@ actor LibsqlWorkStore: WorkStore, BoardStore, ChatHistoryStore, ChecklistStore, 
                 case 6: try transaction.executeBatch(LibsqlSchema.v7)
                 case 7: try transaction.executeBatch(LibsqlSchema.v8)
                 case 8: try transaction.executeBatch(LibsqlSchema.v9)
+                case 9: try transaction.executeBatch(LibsqlSchema.v10)
                 default: throw WorkStoreError(message: "No migration from schema v\(version).")
                 }
                 version += 1
@@ -384,6 +385,26 @@ actor LibsqlWorkStore: WorkStore, BoardStore, ChatHistoryStore, ChecklistStore, 
              optionalValue(message.context)])
     }
 
+    /// Full-text search through the FTS5 index (`chat_messages_fts`, kept in sync by triggers). Each word is a prefix
+    /// term and the words are ORed; `rank` (bm25) puts the messages that match more, and rarer, words first.
+    func searchMessages(query: String, limit: Int) async throws -> [ChatSearchHit] {
+        let terms = ChatSearchQuery.terms(query)
+        guard !terms.isEmpty, limit > 0 else { return [] }
+        let match = terms.map { "\"\($0)\"*" }.joined(separator: " OR ")
+        let rows = try open().connection.query("""
+            SELECT m.conversation_id, c.title, m.role, m.created_at, snippet(chat_messages_fts, 0, '', '', '…', 24)
+            FROM chat_messages_fts
+            JOIN chat_messages m ON m.id = chat_messages_fts.message_id
+            JOIN conversations c ON c.id = m.conversation_id
+            WHERE chat_messages_fts MATCH ? AND m.role <> 'error'
+            ORDER BY rank LIMIT ?
+            """, [match, limit])
+        return try rows.map { row in
+            ChatSearchHit(conversationID: try uuid(row, 0), title: try row.getString(1), role: try row.getString(2),
+                          at: try date(row, 3), snippet: try row.getString(4))
+        }
+    }
+
     // MARK: - Helpers
     /// Runs a write locally, then syncs. A sync failure is remembered, not thrown: the local write already happened.
     private func write(_ sql: String, _ params: [ValueRepresentable]) throws {
@@ -659,6 +680,24 @@ enum LibsqlSchema {
             updated_at TEXT NOT NULL
         );
         CREATE INDEX IF NOT EXISTS idx_checklist_items_card ON checklist_items(card_id, position);
+        """
+    /// v10: full-text index of the chat messages (the assistant's memory search). The index only stores `body`;
+    /// triggers keep it in step with `chat_messages`, and the first INSERT indexes the messages that already exist.
+    static let v10 = """
+        CREATE VIRTUAL TABLE IF NOT EXISTS chat_messages_fts USING fts5(
+            body, message_id UNINDEXED, tokenize = 'unicode61 remove_diacritics 2'
+        );
+        INSERT INTO chat_messages_fts (body, message_id) SELECT body, id FROM chat_messages;
+        CREATE TRIGGER IF NOT EXISTS chat_messages_fts_insert AFTER INSERT ON chat_messages BEGIN
+            INSERT INTO chat_messages_fts (body, message_id) VALUES (new.body, new.id);
+        END;
+        CREATE TRIGGER IF NOT EXISTS chat_messages_fts_delete AFTER DELETE ON chat_messages BEGIN
+            DELETE FROM chat_messages_fts WHERE message_id = old.id;
+        END;
+        CREATE TRIGGER IF NOT EXISTS chat_messages_fts_update AFTER UPDATE OF body ON chat_messages BEGIN
+            DELETE FROM chat_messages_fts WHERE message_id = old.id;
+            INSERT INTO chat_messages_fts (body, message_id) VALUES (new.body, new.id);
+        END;
         """
     /// v9: sub-projects. `parent_id` is nullable, so every existing project stays top-level.
     static let v9 = """
