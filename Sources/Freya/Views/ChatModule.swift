@@ -90,13 +90,22 @@ struct ChatModuleView: View {
                         .foregroundStyle(.white.opacity(0.35))
                 }
             }
+            .onAppear { scrollToBottom(proxy, animated: false) }
             .onChange(of: session.messages.count) { scrollToBottom(proxy) }
+            .onChange(of: session.messages.last?.text) { scrollToBottom(proxy, animated: false) }
             .onChange(of: session.isWaitingForReply) { scrollToBottom(proxy) }
         }
     }
 
-    private func scrollToBottom(_ proxy: ScrollViewProxy) {
-        withAnimation(.easeOut(duration: 0.15)) { proxy.scrollTo(Style.bottomAnchor) }
+    /// Waits one runloop turn so the new row is laid out before scrolling to the anchor below it.
+    private func scrollToBottom(_ proxy: ScrollViewProxy, animated: Bool = true) {
+        DispatchQueue.main.async {
+            if animated {
+                withAnimation(.easeOut(duration: 0.15)) { proxy.scrollTo(Style.bottomAnchor, anchor: .bottom) }
+            } else {
+                proxy.scrollTo(Style.bottomAnchor, anchor: .bottom)
+            }
+        }
     }
 
     /// Shown from the moment the prompt is sent until the first words of the reply arrive.

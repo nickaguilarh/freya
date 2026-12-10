@@ -24,6 +24,15 @@ struct ChatMessage: Identifiable, Equatable {
     let id = UUID()
     let role: Role
     var text: String
+    /// Sent to the model with this message but never shown (how an automation produced its answer), so
+    /// follow-up questions can build on it.
+    var context: String?
+
+    init(role: Role, text: String, context: String? = nil) {
+        self.role = role
+        self.text = text
+        self.context = context
+    }
 }
 
 /// Where replies come from. Yields the reply as text chunks (one chunk when not streaming).
@@ -92,6 +101,14 @@ final class ChatSession {
         messages = saved
         status = .idle
         hasUnseenReply = false
+    }
+
+    /// Adds a finished assistant message that did not come from a prompt (e.g. an automation's result).
+    func appendAssistantMessage(_ text: String, context: String? = nil) {
+        let message = ChatMessage(role: .assistant, text: text, context: context)
+        messages.append(message)
+        hasUnseenReply = true
+        onMessageCommitted?(message)
     }
 
     /// Starts an empty transcript. An in-flight reply is dropped.

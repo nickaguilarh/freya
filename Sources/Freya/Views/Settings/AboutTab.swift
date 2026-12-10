@@ -47,6 +47,7 @@ struct AboutTab: View {
         .padding(20)
         .confirmationDialog("Reset all settings?", isPresented: $confirmingReset) {
             Button("Reset", role: .destructive) { settings.reset() }
+                .keyboardShortcut(.defaultAction)
         } message: {
             Text("Preferences go back to their defaults. Your API key is not removed.")
         }

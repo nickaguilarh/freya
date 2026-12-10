@@ -21,10 +21,10 @@ final class BoardToolboxTests: XCTestCase {
         let (toolbox, _) = await makeToolbox()
         XCTAssertEqual(toolbox.id, "board")
         XCTAssertEqual(toolbox.title, "Board")
-        XCTAssertEqual(toolbox.tools.count, 17)
+        XCTAssertEqual(toolbox.tools.count, 18)
         XCTAssertTrue(toolbox.tools.allSatisfy { $0.name.hasPrefix("board_") })
         let readOnly = Set(toolbox.tools.filter(\.readOnly).map(\.name))
-        XCTAssertEqual(readOnly, ["board_list_boards", "board_get_board", "board_search_cards"])
+        XCTAssertEqual(readOnly, ["board_list_boards", "board_get_board", "board_search_cards", "board_export_markdown"])
         for tool in toolbox.tools {
             let data = Data(tool.inputSchemaJSON.utf8)
             XCTAssertNotNil(try? JSONSerialization.jsonObject(with: data), tool.name)

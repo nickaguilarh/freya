@@ -13,8 +13,8 @@ struct WorkStoreError: LocalizedError {
 /// writes go to Turso, and `sync()` is called explicitly (on open and after each write) instead of polling.
 /// A sync that fails after a write never loses the write: the error is remembered and `checkConnection()`
 /// reports it. The SDK classes are not `Sendable`, so they are only touched from inside this actor.
-actor LibsqlWorkStore: WorkStore, BoardStore, ChatHistoryStore, ChecklistStore {
-    static let schemaVersion = 5
+actor LibsqlWorkStore: WorkStore, BoardStore, ChatHistoryStore, ChecklistStore, AutomationStore, ProjectStore {
+    static let schemaVersion = 9
 
     static var defaultPath: URL {
         let base = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
@@ -86,6 +86,10 @@ actor LibsqlWorkStore: WorkStore, BoardStore, ChatHistoryStore, ChecklistStore {
                 case 2: try migrateV3(transaction)
                 case 3: try transaction.executeBatch(LibsqlSchema.v4)
                 case 4: try transaction.executeBatch(LibsqlSchema.v5)
+                case 5: try transaction.executeBatch(LibsqlSchema.v6)
+                case 6: try transaction.executeBatch(LibsqlSchema.v7)
+                case 7: try transaction.executeBatch(LibsqlSchema.v8)
+                case 8: try transaction.executeBatch(LibsqlSchema.v9)
                 default: throw WorkStoreError(message: "No migration from schema v\(version).")
                 }
                 version += 1
@@ -361,22 +365,23 @@ actor LibsqlWorkStore: WorkStore, BoardStore, ChatHistoryStore, ChecklistStore {
 
     func messages(conversationID: UUID) async throws -> [StoredMessage] {
         let rows = try open().connection.query("""
-            SELECT id, conversation_id, role, body, created_at FROM chat_messages
+            SELECT id, conversation_id, role, body, created_at, context FROM chat_messages
             WHERE conversation_id = ? ORDER BY created_at ASC, id ASC
             """, [conversationID.uuidString])
         return try rows.map { row in
             StoredMessage(id: try uuid(row, 0), conversationID: try uuid(row, 1), role: try row.getString(2),
-                          text: try row.getString(3), createdAt: try date(row, 4))
+                          text: try row.getString(3), createdAt: try date(row, 4), context: try optionalString(row, 5))
         }
     }
 
     func save(_ message: StoredMessage) async throws {
         try write("""
-            INSERT INTO chat_messages (id, conversation_id, role, body, created_at) VALUES (?, ?, ?, ?, ?)
+            INSERT INTO chat_messages (id, conversation_id, role, body, created_at, context) VALUES (?, ?, ?, ?, ?, ?)
             ON CONFLICT(id) DO UPDATE SET conversation_id = excluded.conversation_id, role = excluded.role,
-                body = excluded.body
+                body = excluded.body, context = excluded.context
             """,
-            [message.id.uuidString, message.conversationID.uuidString, message.role, message.text, text(message.createdAt)])
+            [message.id.uuidString, message.conversationID.uuidString, message.role, message.text, text(message.createdAt),
+             optionalValue(message.context)])
     }
 
     // MARK: - Helpers
@@ -416,6 +421,16 @@ actor LibsqlWorkStore: WorkStore, BoardStore, ChatHistoryStore, ChecklistStore {
     private func optionalValue(_ value: String?) -> ValueRepresentable { value.map { $0 as ValueRepresentable } ?? Value.null }
     private func optionalValue(_ value: Int?) -> ValueRepresentable { value.map { $0 as ValueRepresentable } ?? Value.null }
 
+    private func encodeJSON<T: Encodable>(_ value: T) throws -> String {
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = [.sortedKeys]
+        return String(decoding: try encoder.encode(value), as: UTF8.self)
+    }
+
+    private func decodeJSON<T: Decodable>(_ row: Row, _ index: Int32) throws -> T {
+        try JSONDecoder().decode(T.self, from: Data(try row.getString(index).utf8))
+    }
+
     private func encodeLabels(_ labels: [String]) throws -> String {
         String(decoding: try JSONEncoder().encode(labels), as: UTF8.self)
     }
@@ -449,6 +464,91 @@ actor LibsqlWorkStore: WorkStore, BoardStore, ChatHistoryStore, ChecklistStore {
     private func optionalDate(_ row: Row, _ index: Int32) throws -> Date? {
         if case .null = try row.get(index) { return nil }
         return try date(row, index)
+    }
+}
+
+extension LibsqlWorkStore {
+    // MARK: - Automations
+
+    func automations() async throws -> [Automation] {
+        let rows = try open().connection.query("""
+            SELECT id, title, schedule_json, action_json, deliveries_json, tool_policy, project_id, is_enabled, shortcut_name,
+                   last_run_at, last_result, last_error, created_at, updated_at, parameters_json, allowed_tools_json
+            FROM automations ORDER BY created_at ASC, id
+            """)
+        return try rows.map { row in
+            // "readAndSend" existed briefly; those rows become read-only (the user picks tools under Custom).
+            let rawPolicy = try row.getString(5) == "readAndSend" ? ToolPolicy.readOnly.rawValue : try row.getString(5)
+            guard let policy = ToolPolicy(rawValue: rawPolicy) else {
+                throw WorkStoreError(message: "Invalid tool policy in database: \(rawPolicy)")
+            }
+            return Automation(
+                id: try uuid(row, 0), title: try row.getString(1),
+                schedule: try decodeJSON(row, 2), action: try decodeJSON(row, 3), deliveries: try decodeJSON(row, 4),
+                toolPolicy: policy, projectID: try optionalString(row, 6).flatMap { UUID(uuidString: $0) },
+                isEnabled: try row.getInt(7) != 0, shortcutName: try optionalString(row, 8),
+                lastRunAt: try optionalDate(row, 9), lastResult: try optionalString(row, 10), lastError: try optionalString(row, 11),
+                parameters: try optionalString(row, 14).flatMap { try? JSONDecoder().decode([AutomationParameter].self, from: Data($0.utf8)) } ?? [],
+                allowedTools: try optionalString(row, 15).flatMap { try? JSONDecoder().decode([String].self, from: Data($0.utf8)) },
+                createdAt: try date(row, 12), updatedAt: try date(row, 13))
+        }
+    }
+
+    func save(_ automation: Automation) async throws {
+        try write("""
+            INSERT INTO automations (id, title, schedule_json, action_json, deliveries_json, tool_policy, project_id, is_enabled,
+                shortcut_name, last_run_at, last_result, last_error, created_at, updated_at, parameters_json,
+                allowed_tools_json)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            ON CONFLICT(id) DO UPDATE SET title = excluded.title, schedule_json = excluded.schedule_json,
+                action_json = excluded.action_json, deliveries_json = excluded.deliveries_json, tool_policy = excluded.tool_policy,
+                project_id = excluded.project_id, is_enabled = excluded.is_enabled, shortcut_name = excluded.shortcut_name,
+                last_run_at = excluded.last_run_at, last_result = excluded.last_result, last_error = excluded.last_error,
+                updated_at = excluded.updated_at, parameters_json = excluded.parameters_json,
+                allowed_tools_json = excluded.allowed_tools_json
+            """,
+            [automation.id.uuidString, automation.title, try encodeJSON(automation.schedule), try encodeJSON(automation.action),
+             try encodeJSON(automation.deliveries), automation.toolPolicy.rawValue, optionalValue(automation.projectID?.uuidString),
+             automation.isEnabled ? 1 : 0, optionalValue(automation.shortcutName), optionalText(automation.lastRunAt),
+             optionalValue(automation.lastResult), optionalValue(automation.lastError),
+             text(automation.createdAt), text(automation.updatedAt), try encodeJSON(automation.parameters),
+             optionalValue(try automation.allowedTools.map { try encodeJSON($0) })])
+    }
+
+    func deleteAutomation(id: UUID) async throws {
+        try write("DELETE FROM automations WHERE id = ?", [id.uuidString])
+    }
+
+    // MARK: - Projects
+
+    func projects() async throws -> [Project] {
+        let rows = try open().connection.query("""
+            SELECT id, name, repo_paths_json, slack_channel, board_id, notes, created_at, updated_at, parent_id
+            FROM projects ORDER BY lower(name) ASC, id
+            """)
+        return try rows.map { row in
+            Project(id: try uuid(row, 0), name: try row.getString(1), repoPaths: try decodeJSON(row, 2),
+                    slackChannel: try optionalString(row, 3), boardID: try optionalString(row, 4).flatMap { UUID(uuidString: $0) },
+                    parentID: try optionalString(row, 8).flatMap { UUID(uuidString: $0) },
+                    notes: try row.getString(5), createdAt: try date(row, 6), updatedAt: try date(row, 7))
+        }
+    }
+
+    func save(_ project: Project) async throws {
+        try write("""
+            INSERT INTO projects (id, name, repo_paths_json, slack_channel, board_id, notes, created_at, updated_at, parent_id)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+            ON CONFLICT(id) DO UPDATE SET name = excluded.name, repo_paths_json = excluded.repo_paths_json,
+                slack_channel = excluded.slack_channel, board_id = excluded.board_id, notes = excluded.notes,
+                updated_at = excluded.updated_at, parent_id = excluded.parent_id
+            """,
+            [project.id.uuidString, project.name, try encodeJSON(project.repoPaths), optionalValue(project.slackChannel),
+             optionalValue(project.boardID?.uuidString), project.notes, text(project.createdAt), text(project.updatedAt),
+             optionalValue(project.parentID?.uuidString)])
+    }
+
+    func deleteProject(id: UUID) async throws {
+        try write("DELETE FROM projects WHERE id = ?", [id.uuidString])
     }
 }
 
@@ -559,5 +659,49 @@ enum LibsqlSchema {
             updated_at TEXT NOT NULL
         );
         CREATE INDEX IF NOT EXISTS idx_checklist_items_card ON checklist_items(card_id, position);
+        """
+    /// v9: sub-projects. `parent_id` is nullable, so every existing project stays top-level.
+    static let v9 = """
+        ALTER TABLE projects ADD COLUMN parent_id TEXT;
+        """
+    /// v8: an automation can pick its tools one by one.
+    static let v8 = """
+        ALTER TABLE automations ADD COLUMN allowed_tools_json TEXT;
+        """
+    /// v7: the hidden context of a chat message (how an automation produced it) and the parameters of an automation.
+    static let v7 = """
+        ALTER TABLE chat_messages ADD COLUMN context TEXT;
+        ALTER TABLE automations ADD COLUMN parameters_json TEXT;
+        """
+    /// v6: automations and projects. Structured fields are JSON text.
+    static let v6 = """
+        CREATE TABLE IF NOT EXISTS automations (
+            id TEXT PRIMARY KEY,
+            title TEXT NOT NULL,
+            schedule_json TEXT NOT NULL,
+            action_json TEXT NOT NULL,
+            deliveries_json TEXT NOT NULL,
+            tool_policy TEXT NOT NULL,
+            project_id TEXT,
+            is_enabled INTEGER NOT NULL,
+            shortcut_name TEXT,
+            last_run_at TEXT,
+            last_result TEXT,
+            last_error TEXT,
+            created_at TEXT NOT NULL,
+            updated_at TEXT NOT NULL
+        );
+        CREATE TABLE IF NOT EXISTS projects (
+            id TEXT PRIMARY KEY,
+            name TEXT NOT NULL,
+            repo_paths_json TEXT NOT NULL,
+            slack_channel TEXT,
+            board_id TEXT,
+            notes TEXT NOT NULL,
+            created_at TEXT NOT NULL,
+            updated_at TEXT NOT NULL
+        );
+        CREATE INDEX IF NOT EXISTS idx_automations_created ON automations(created_at);
+        CREATE INDEX IF NOT EXISTS idx_projects_name ON projects(name);
         """
 }

@@ -34,6 +34,9 @@ enum AssistantError: LocalizedError, Equatable {
 /// Pure (Foundation only) so it can be tested without a network. Works with OpenAI itself and
 /// with any OpenAI-compatible server.
 enum OpenAIWire {
+    /// The saved context of a message is kept whole for the history, but only this much goes back to the model.
+    static let maxContext = 6000
+
     /// Most recent messages sent as context, to bound token use.
     static let maxHistory = 20
 
@@ -113,7 +116,7 @@ enum OpenAIWire {
         history.suffix(maxHistory).compactMap { message in
             switch message.role {
             case .user: .user(message.text)
-            case .assistant: .assistant(message.text)
+            case .assistant: .assistant(message.context.map { message.text + "\n\n[\(String($0.prefix(maxContext)))]" } ?? message.text)
             case .error: nil // local notices, not part of the conversation
             }
         }

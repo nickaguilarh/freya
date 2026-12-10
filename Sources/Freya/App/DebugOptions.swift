@@ -7,6 +7,8 @@ import Foundation
 ///     --debug-hold            ...and stay open (also turns auto-collapse off)
 ///     --debug-settings        open the settings window on launch
 ///     --debug-main            open the main window on launch (it stays closed in other debug runs)
+///     --debug-section=NAME    with --debug-main: open the main window on tasks, history, automations, projects or integrations
+///     --debug-appearance=NAME start with the system, light or dark appearance
 ///     --debug-pane=NAME       with --debug-settings: ai, personalization, features or about
 ///     --debug-base-url=URL    use an OpenAI-compatible server at URL
 ///     --debug-no-stream       disable streaming
@@ -20,6 +22,8 @@ struct DebugOptions {
     let openSettings: Bool
     let openMain: Bool
     let pane: String?
+    let section: MainSection?
+    let appearance: Personalization.Appearance?
     let baseURL: String?
     let noStream: Bool
     let repliesAuto: Bool
@@ -42,6 +46,8 @@ struct DebugOptions {
         openSettings = arguments.contains("--debug-settings")
         openMain = arguments.contains("--debug-main")
         pane = value("debug-pane")
+        section = value("debug-section").flatMap(MainSection.init(rawValue:))
+        appearance = value("debug-appearance").flatMap(Personalization.Appearance.init(rawValue:))
         baseURL = value("debug-base-url")
         noStream = arguments.contains("--debug-no-stream")
         repliesAuto = arguments.contains("--debug-replies-auto")
@@ -56,6 +62,7 @@ struct DebugOptions {
     /// Preferences for a debug run, built from the flags above.
     var preferences: Preferences {
         var preferences = Preferences()
+        if let appearance { preferences.personalization.appearance = appearance }
         preferences.hasOpenedSettings = true // debug runs skip the first-launch welcome
         if let baseURL {
             preferences.ai.provider = .compatible

@@ -72,7 +72,7 @@ final class LibsqlBoardHistoryTests: XCTestCase {
         XCTAssertEqual(columns, [todo])
 
         let connection = try Database(path.path).connect()
-        XCTAssertEqual(try userVersion(connection), 5)
+        XCTAssertEqual(try userVersion(connection), 9)
         var tables: [String] = []
         for row in try connection.query("SELECT name FROM sqlite_master WHERE type = 'table' ORDER BY name") {
             tables.append(try row.getString(0))
@@ -81,11 +81,11 @@ final class LibsqlBoardHistoryTests: XCTestCase {
     }
 
     func testFreshDatabaseIsAtLatestSchema() async throws {
-        XCTAssertEqual(LibsqlWorkStore.schemaVersion, 5)
+        XCTAssertEqual(LibsqlWorkStore.schemaVersion, 9)
         let store = LibsqlWorkStore(path: path)
         try await store.checkConnection()
         let connection = try Database(path.path).connect()
-        XCTAssertEqual(try userVersion(connection), 5)
+        XCTAssertEqual(try userVersion(connection), 9)
         let boards = try await store.boards()
         XCTAssertTrue(boards.isEmpty, "nothing is seeded by the store")
     }
@@ -146,7 +146,7 @@ final class LibsqlBoardHistoryTests: XCTestCase {
         XCTAssertEqual(cards.map(\.id), [cardID], "cards survive untouched")
 
         let connection = try Database(path.path).connect()
-        XCTAssertEqual(try userVersion(connection), 5)
+        XCTAssertEqual(try userVersion(connection), 9)
     }
 
     func testMigratingAV2DatabaseWithoutColumnsCreatesNoBoard() async throws {
@@ -374,6 +374,21 @@ final class LibsqlBoardHistoryTests: XCTestCase {
         XCTAssertEqual(others, [unrelated])
     }
 
+    func testTheHiddenContextOfAMessageIsPersisted() async throws {
+        let store = LibsqlWorkStore(path: path)
+        let chat = conversation("chat", updated: 5)
+        try await store.save(chat)
+        var reply = message("Daily draft", in: chat, role: "assistant", at: 1)
+        reply.context = "Called slack__read_channel with {\"channel_id\":\"C1\"}"
+        try await store.save(reply)
+        let plain = message("thanks", in: chat, at: 2)
+        try await store.save(plain)
+
+        let loaded = try await store.messages(conversationID: chat.id)
+        XCTAssertEqual(loaded.first?.context, reply.context)
+        XCTAssertNil(loaded.last?.context)
+    }
+
     func testDeleteConversationRemovesOnlyItsMessages() async throws {
         let store = LibsqlWorkStore(path: path)
         let doomed = conversation("doomed", updated: 1)
@@ -422,7 +437,7 @@ final class LibsqlBoardHistoryTests: XCTestCase {
         let child = Board(id: UUID(), title: "child", colorHex: nil, position: 0, parentID: oldID, createdAt: date(0), updatedAt: date(0))
         try await store.save(child)
         let connection = try Database(path.path).connect()
-        XCTAssertEqual(try userVersion(connection), 5)
+        XCTAssertEqual(try userVersion(connection), 9)
         let reopened = try await LibsqlWorkStore(path: path).boards()
         XCTAssertEqual(reopened.first { $0.id == child.id }?.parentID, oldID)
     }

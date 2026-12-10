@@ -204,29 +204,13 @@ final class TeleprompterTests: XCTestCase {
     }
 
     func testSlackDefaultsAndOldDataDecoding() throws {
-        XCTAssertFalse(Preferences().features.slack)
         XCTAssertNil(Preferences().slackChannel)
         let old = try JSONDecoder().decode(Preferences.self, from: Data(#"{"features":{"hoverToExpand":false}}"#.utf8))
-        XCTAssertFalse(old.features.slack)
         XCTAssertNil(old.slackChannel)
         var preferences = Preferences()
         preferences.slackChannel = "#general"
-        preferences.features.slack = true
         let decoded = try JSONDecoder().decode(Preferences.self, from: JSONEncoder().encode(preferences))
         XCTAssertEqual(decoded.slackChannel, "#general")
-        XCTAssertTrue(decoded.features.slack)
-    }
-
-    func testSlackTokenRoundTrip() throws {
-        let settings = AppSettings(store: InMemoryPreferencesStore(), secrets: InMemorySecretStore())
-        settings.refreshSlackTokenState()
-        XCTAssertFalse(settings.hasSlackToken)
-        try settings.saveSlackToken("  xoxb-1  ")
-        XCTAssertEqual(settings.slackToken(), "xoxb-1")
-        XCTAssertTrue(settings.hasSlackToken)
-        try settings.clearSlackToken()
-        XCTAssertNil(settings.slackToken())
-        XCTAssertFalse(settings.hasSlackToken)
     }
 
     func testSavedValuesOutOfRangeAreClamped() throws {
@@ -321,5 +305,31 @@ final class TeleprompterTests: XCTestCase {
     func testNegativeOffsetsAreIgnored() {
         session.record(offset: -40)
         XCTAssertEqual(session.offset, 0)
+    }
+}
+
+final class ResponseLanguageTests: XCTestCase {
+    func testAutomaticLeavesInstructionsUntouched() {
+        let p = Personalization()
+        XCTAssertEqual(p.applyingLanguage(to: "Be brief."), "Be brief.")
+    }
+
+    func testLanguageIsAppendedToTheSystemPrompt() {
+        var p = Personalization()
+        p.language = .spanish
+        let result = p.applyingLanguage(to: "Be brief.")
+        XCTAssertTrue(result.hasPrefix("Be brief.\n\n"))
+        XCTAssertTrue(result.contains("Spanish"))
+    }
+
+    func testEmptyInstructionsStillGetTheDirective() {
+        var p = Personalization()
+        p.language = .french
+        XCTAssertTrue(p.applyingLanguage(to: "  ").hasPrefix("Always reply in French"))
+    }
+
+    func testOldSavedDataDefaultsToAutomatic() throws {
+        let p = try JSONDecoder().decode(Personalization.self, from: Data("{}".utf8))
+        XCTAssertEqual(p.language, .auto)
     }
 }

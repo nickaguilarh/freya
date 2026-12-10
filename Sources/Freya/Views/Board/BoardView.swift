@@ -32,6 +32,7 @@ struct BoardView: View {
             Button("Delete board and its tasks", role: .destructive) {
                 if let id = session.selectedBoardID { Task { await session.deleteBoard(id: id) } }
             }
+            .keyboardShortcut(.defaultAction)
             Button("Cancel", role: .cancel) {}
         } message: {
             Text("\"\(session.selectedBoard?.title ?? "")\" and its \(session.total) tasks will be deleted.")
@@ -91,6 +92,8 @@ struct BoardView: View {
             .buttonStyle(.borderedProminent)
             .controlSize(.regular)
             .disabled(session.columns.isEmpty)
+            .keyboardShortcut("n")
+            .help("New task (⌘N)")
         }
         .padding(.horizontal, 16).padding(.top, 14).padding(.bottom, 12)
     }
@@ -98,6 +101,7 @@ struct BoardView: View {
     private var boardMenu: some View {
         Menu {
             Button("Edit board…", systemImage: "slider.horizontal.3") { isEditingBoard = true }
+                .keyboardShortcut("e")
             Divider()
             Button("Delete board…", systemImage: "trash", role: .destructive) { confirmDeleteBoard = true }
                 .disabled(session.boards.count <= 1)

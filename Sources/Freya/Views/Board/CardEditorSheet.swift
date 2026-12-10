@@ -7,6 +7,8 @@ struct CardEditorSheet: View {
     @State private var hasDueDate: Bool
     @State private var newLabel = ""
     @State private var newItem = ""
+    @State private var confirmDiscard = false
+    private let original: BoardCard
     @FocusState private var titleFocused: Bool
     @FocusState private var newItemFocused: Bool
 
@@ -24,6 +26,7 @@ struct CardEditorSheet: View {
          onDelete: @escaping (UUID) -> Void,
          onCancel: @escaping () -> Void) {
         _draft = State(initialValue: card)
+        original = card
         _hasDueDate = State(initialValue: card.dueDate != nil)
         self.board = board
         self.isNew = isNew
@@ -57,6 +60,7 @@ struct CardEditorSheet: View {
         }
         .frame(width: 440, height: 560)
         .onAppear { titleFocused = true }
+        .discardChangesConfirmation(isPresented: $confirmDiscard, onDiscard: onCancel)
     }
 
     // MARK: Fields
@@ -207,7 +211,8 @@ struct CardEditorSheet: View {
                     .accessibilityLabel("Delete card")
             }
             Spacer()
-            Button("Cancel", action: onCancel).keyboardShortcut(.cancelAction)
+            Button("Cancel") { if draft == original { onCancel() } else { confirmDiscard = true } }
+                .keyboardShortcut(.cancelAction)
             Button(isNew ? "Add task" : "Save", action: save)
                 .keyboardShortcut(.defaultAction)
                 .disabled(trimmedTitle.isEmpty)

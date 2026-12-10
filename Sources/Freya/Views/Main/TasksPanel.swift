@@ -3,6 +3,7 @@ import SwiftUI
 /// The 208 px panel of the Tasks section: search, boards with progress and the saved views.
 struct TasksPanel: View {
     @Bindable var board: BoardSession
+    let transfer: BoardTransferSession
 
     @State private var isAdding = false
     @State private var newTitle = ""
@@ -46,14 +47,15 @@ struct TasksPanel: View {
         .padding(.bottom, 10)
         .frame(width: 208)
         .frame(maxHeight: .infinity)
-        .background(Color(red: 0.137, green: 0.137, blue: 0.145))
-        .overlay(alignment: .trailing) { Rectangle().fill(.white.opacity(0.08)).frame(width: 1) }
+        .background(Theme.panel)
+        .overlay(alignment: .trailing) { Rectangle().fill(Theme.hairline).frame(width: 1) }
         .confirmationDialog("Delete this board?", isPresented: Binding(get: { deletingID != nil }, set: { if !$0 { deletingID = nil } }),
                             presenting: deletingID) { id in
             Button(deleteLabel(id), role: .destructive) {
                 Task { await board.deleteBoard(id: id) }
                 deletingID = nil
             }
+            .keyboardShortcut(.defaultAction)
         } message: { id in
             Text(deleteMessage(id))
         }
@@ -109,12 +111,24 @@ struct TasksPanel: View {
         HStack {
             Text("Tasks").font(.system(size: 15, weight: .bold))
             Spacer()
+            Menu {
+                Button("Import board…") { Task { await transfer.importBoard() } }
+            } label: {
+                Image(systemName: "ellipsis").frame(width: 24, height: 24).contentShape(Rectangle())
+            }
+            .menuStyle(.borderlessButton)
+            .menuIndicator(.hidden)
+            .fixedSize()
+            .foregroundStyle(.secondary)
+            .help("Boards menu")
+            .accessibilityLabel("Boards menu")
             Button { startAdding() } label: {
                 Image(systemName: "plus").frame(width: 24, height: 24).contentShape(Rectangle())
             }
             .buttonStyle(.plain)
             .foregroundStyle(.secondary)
-            .help("New board")
+            .keyboardShortcut("n", modifiers: [.command, .shift])
+            .help("New board (⇧⌘N)")
             .accessibilityLabel("New board")
         }
         .padding(.horizontal, 4)
@@ -132,7 +146,7 @@ struct TasksPanel: View {
             if board.query.isEmpty {
                 Text("⌘F").font(.system(size: 10, design: .monospaced))
                     .padding(.horizontal, 5).padding(.vertical, 1)
-                    .background(.white.opacity(0.07), in: RoundedRectangle(cornerRadius: 4))
+                    .background(Theme.fill, in: RoundedRectangle(cornerRadius: 4))
             } else {
                 Button { board.query = "" } label: {
                     Image(systemName: "xmark.circle.fill").foregroundStyle(.secondary)
@@ -143,7 +157,7 @@ struct TasksPanel: View {
         }
         .foregroundStyle(searchFocused ? Color.primary : Color.secondary)
         .padding(.horizontal, 9).padding(.vertical, 6)
-        .background(searchFocused ? Color(red: 0.11, green: 0.11, blue: 0.118) : .white.opacity(0.06),
+        .background(searchFocused ? Theme.window : Theme.field,
                     in: RoundedRectangle(cornerRadius: 8, style: .continuous))
         .overlay(RoundedRectangle(cornerRadius: 8, style: .continuous)
             .strokeBorder(searchFocused ? Color.accentColor : .clear, lineWidth: 1))
@@ -235,6 +249,10 @@ struct TasksPanel: View {
             Divider()
             Button("Default") { Task { await board.setBoardColor(id: item.id, hex: nil) } }
         }
+        Divider()
+        Button("Export as Markdown…") { Task { await transfer.exportBoard(id: item.id, format: .markdown) } }
+        Button("Export as JSON…") { Task { await transfer.exportBoard(id: item.id, format: .json) } }
+        Button("Import board…") { Task { await transfer.importBoard() } }
         Divider()
         Button("Delete…", role: .destructive) { deletingID = item.id }
             .disabled(board.boards.count <= board.deletionImpact(of: item.id).boards)
@@ -332,10 +350,10 @@ private struct PanelRow: ViewModifier {
     func body(content: Content) -> some View {
         content
             .font(.system(size: 12.5, weight: isSelected ? .semibold : .regular))
-            .foregroundStyle(isSelected ? Color.white : Color(white: 0.82))
+            .foregroundStyle(isSelected ? Color.primary : Color.primary.opacity(0.8))
             .padding(.horizontal, 8).padding(.vertical, 6)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(isSelected ? .white.opacity(0.09) : (isHovering ? .white.opacity(0.05) : .clear),
+            .background(isSelected ? Theme.strong : (isHovering ? Theme.subtle : .clear),
                         in: RoundedRectangle(cornerRadius: 8, style: .continuous))
             .contentShape(Rectangle())
             .onHover { isHovering = $0 }
@@ -346,7 +364,7 @@ private struct ProgressBar: View {
     let value: Double
 
     var body: some View {
-        Capsule().fill(.white.opacity(0.09))
+        Capsule().fill(Theme.strong)
             .frame(width: 34, height: 4)
             .overlay(alignment: .leading) {
                 Capsule().fill(Color(red: 0.19, green: 0.82, blue: 0.35))

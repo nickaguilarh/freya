@@ -11,6 +11,9 @@ final class NotchPanel: NSPanel {
                    backing: .buffered,
                    defer: false)
 
+        // The notch is always dark, whatever the app appearance setting says.
+        appearance = NSAppearance(named: .darkAqua)
+
         // Fully transparent window: the black notch shape is drawn by SwiftUI.
         backgroundColor = .clear
         isOpaque = false

@@ -16,6 +16,7 @@
     <key>NSHighResolutionCapable</key><true/>
     <key>NSMicrophoneUsageDescription</key><string>Freya listens only while you use voice input, to turn your speech into a prompt.</string>
     <key>NSSpeechRecognitionUsageDescription</key><string>Freya converts your speech to text for voice prompts.</string>
+    <key>NSCalendarsFullAccessUsageDescription</key><string>Freya reads your calendar to plan around your events and creates events when you ask it to block time for a task.</string>
     <!-- Lets an OpenAI-compatible server on localhost (Ollama, LM Studio) use plain http. -->
     <key>NSAppTransportSecurity</key>
     <dict>

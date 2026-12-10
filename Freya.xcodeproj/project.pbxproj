@@ -7,6 +7,18 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		C5A1B2C3D4E5F60718293A01 /* AutomationForm.swift in Sources */ = {isa = PBXBuildFile; fileRef = B3FDE42E10F3E692D6C9C44C /* AutomationForm.swift */; };
+		C4A1B2C3D4E5F60718293A02 /* AutomationTrace.swift in Sources */ = {isa = PBXBuildFile; fileRef = C4A1B2C3D4E5F60718293A01 /* AutomationTrace.swift */; };
+		C4A1B2C3D4E5F60718293A03 /* AutomationTrace.swift in Sources */ = {isa = PBXBuildFile; fileRef = C4A1B2C3D4E5F60718293A01 /* AutomationTrace.swift */; };
+		C4A1B2C3D4E5F60718293A05 /* AutomationRunDetailsSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = C4A1B2C3D4E5F60718293A04 /* AutomationRunDetailsSheet.swift */; };
+		C4A1B2C3D4E5F60718293A07 /* AutomationTraceTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C4A1B2C3D4E5F60718293A06 /* AutomationTraceTests.swift */; };
+		C3A1B2C3D4E5F60718293A02 /* SlackMCPPort.swift in Sources */ = {isa = PBXBuildFile; fileRef = C3A1B2C3D4E5F60718293A01 /* SlackMCPPort.swift */; };
+		C3A1B2C3D4E5F60718293A03 /* SlackMCPPort.swift in Sources */ = {isa = PBXBuildFile; fileRef = C3A1B2C3D4E5F60718293A01 /* SlackMCPPort.swift */; };
+		C3A1B2C3D4E5F60718293A05 /* SlackMCPPortTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C3A1B2C3D4E5F60718293A04 /* SlackMCPPortTests.swift */; };
+		C2A1B2C3D4E5F60718293A02 /* MCPOAuth.swift in Sources */ = {isa = PBXBuildFile; fileRef = C2A1B2C3D4E5F60718293A01 /* MCPOAuth.swift */; };
+		C2A1B2C3D4E5F60718293A03 /* MCPOAuth.swift in Sources */ = {isa = PBXBuildFile; fileRef = C2A1B2C3D4E5F60718293A01 /* MCPOAuth.swift */; };
+		C2A1B2C3D4E5F60718293A05 /* MCPOAuthManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = C2A1B2C3D4E5F60718293A04 /* MCPOAuthManager.swift */; };
+		C2A1B2C3D4E5F60718293A07 /* MCPOAuthTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C2A1B2C3D4E5F60718293A06 /* MCPOAuthTests.swift */; };
 		00AE13170D381FD5452D24F3 /* ThinkingDots.swift in Sources */ = {isa = PBXBuildFile; fileRef = D83696E78D299CAF145AECD2 /* ThinkingDots.swift */; };
 		018B7A14817ED39055F5D6E1 /* NotchModule.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7FF7E6FF5BBB062B22E6BB60 /* NotchModule.swift */; };
 		03B5309C604FF541252D629C /* SettingsPorts.swift in Sources */ = {isa = PBXBuildFile; fileRef = E0164372AEDDC4F7B5048F18 /* SettingsPorts.swift */; };
@@ -119,6 +131,7 @@
 		DEC091A235E5BB9D4D20CEFA /* MarkdownText.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5AF9F53AC2C1E15C10AA83F2 /* MarkdownText.swift */; };
 		DF64F8A14DA7D4F6E1F31213 /* NotchPorts.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7E3F914458A7D6F240AD95DA /* NotchPorts.swift */; };
 		E296D5E6B9157364D37B8750 /* ConversationSession.swift in Sources */ = {isa = PBXBuildFile; fileRef = 706C68BC0F04E8DD81BA80CF /* ConversationSession.swift */; };
+		A1B2C3D4E5F60718293A4B5D /* Theme.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F60718293A4B5C /* Theme.swift */; };
 		E3A64FCFD61DCF3484539BE2 /* PersonalizationStyle.swift in Sources */ = {isa = PBXBuildFile; fileRef = 33BBA7D7D5802ED7DDB5B532 /* PersonalizationStyle.swift */; };
 		E44619C709AF9D345CE60E82 /* KeychainSecretStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 87CBD23110E89F36428796EC /* KeychainSecretStore.swift */; };
 		E4A7565C263B5E3A56DABCB2 /* MarkdownTextTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6E0061C07CDEEF53E5FF7D06 /* MarkdownTextTests.swift */; };
@@ -172,16 +185,12 @@
 		71B3AD2E00271133E19D23D9 /* SlackShareSession.swift in Sources */ = {isa = PBXBuildFile; fileRef = 435C23BDFFF8C469CAEB4C14 /* SlackShareSession.swift */; };
 		7FD1A2D4F47C7FCA03E8292D /* SlackMessageFormatter.swift in Sources */ = {isa = PBXBuildFile; fileRef = F5F552E0D2CF51B2AFD8BA98 /* SlackMessageFormatter.swift */; };
 		502E3AEA0C59A61865907EBC /* SlackMessageFormatter.swift in Sources */ = {isa = PBXBuildFile; fileRef = F5F552E0D2CF51B2AFD8BA98 /* SlackMessageFormatter.swift */; };
-		98DBBB98A0440C3227CB810A /* SlackWire.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5B534D7B378DD1EF7271148B /* SlackWire.swift */; };
-		1A2C4E0DE2019B9C952B0994 /* SlackWire.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5B534D7B378DD1EF7271148B /* SlackWire.swift */; };
+		B1B2C3D4E5F60718293A4B5D /* MainNavigation.swift in Sources */ = {isa = PBXBuildFile; fileRef = B1B2C3D4E5F60718293A4B5C /* MainNavigation.swift */; };
 		24BB7527B7E02EC73F1CBC77 /* MainRail.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4656813514DBDF48947BFE68 /* MainRail.swift */; };
 		1D14FD566B8B672C8D926404 /* TasksPanel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 87A0E6F42238F21B4F73315D /* TasksPanel.swift */; };
 		9F6DC60E966324F44F584992 /* IntegrationsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7137DCBB7D172A1E72449F68 /* IntegrationsView.swift */; };
 		15A1DFE8DC62D3EDE7BC71A4 /* IntegrationCard.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7956347A9CF0AA78A0141B25 /* IntegrationCard.swift */; };
-		A3823D521BE680FE551EC07D /* SlackIntegrationCard.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9D6103312FA422F3EDEAE453 /* SlackIntegrationCard.swift */; };
-		B743AC89D9FF3CD7E436388E /* SlackWebAPIClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = 678954911EAC3ED27A34CE73 /* SlackWebAPIClient.swift */; };
 		B958DBD7086D6BBDF76C9F65 /* SlackShareSessionTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 20B242D5BAEEEC50EA1B502E /* SlackShareSessionTests.swift */; };
-		FE7281DCDE6B45D149DACC51 /* SlackWireTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 219AE9B38792C94056502081 /* SlackWireTests.swift */; };
 		BC429136E64D95AA1BF1D2A3 /* BoardEditorSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = D3DFED91BD2205965EAD410F /* BoardEditorSheet.swift */; };
 		B7236CDC5E2DBC1EA40B311A /* AITools.swift in Sources */ = {isa = PBXBuildFile; fileRef = E03124BB1FD1DEC7955C1BDA /* AITools.swift */; };
 		7404BD753190931D02D0F023 /* AITools.swift in Sources */ = {isa = PBXBuildFile; fileRef = E03124BB1FD1DEC7955C1BDA /* AITools.swift */; };
@@ -205,9 +214,102 @@
 		7D1BFA147A009313834D985C /* ChecklistStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 30A6856C7948A6A278E7180A /* ChecklistStore.swift */; };
 		4000580D4AAB431875D5AAC6 /* BoardChecklistTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9AC1173DB20482118EC58AE9 /* BoardChecklistTests.swift */; };
 		5147E69B553D1B7DB9555BD2 /* LibsqlChecklistTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 49044D378D36EF560EC70EAB /* LibsqlChecklistTests.swift */; };
+		6CB2A0E4E9F5A8EDEC285CEF /* Automation.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5F5EB0A0A62652C88B1AC41D /* Automation.swift */; };
+		ED7FD92BF59AC5880FA030A6 /* Automation.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5F5EB0A0A62652C88B1AC41D /* Automation.swift */; };
+		D6E7684FC4DC2EACF70C31F5 /* Project.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0C03FE5450CBEBFA6B39B56B /* Project.swift */; };
+		DDEF8275EFF85D933F9ADE03 /* Project.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0C03FE5450CBEBFA6B39B56B /* Project.swift */; };
+		52E60AFA65C0AE82CD7560E4 /* NotificationPort.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2E36DB44CFEBA2AEBC1B37B4 /* NotificationPort.swift */; };
+		AB397D91202A41279EB595FC /* NotificationPort.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2E36DB44CFEBA2AEBC1B37B4 /* NotificationPort.swift */; };
+		CD74A4CA3B86BC8872E39496 /* MCPServerConfig.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5E4461C2E8B4508011B5DBDA /* MCPServerConfig.swift */; };
+		0A3EEF1DA91DFF3B5D0CFF3E /* MCPServerConfig.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5E4461C2E8B4508011B5DBDA /* MCPServerConfig.swift */; };
+		8B25BDB4CE373B1D42F1826B /* AssistantAutomationRunner.swift in Sources */ = {isa = PBXBuildFile; fileRef = C503776539E0F1DDF9C80A7A /* AssistantAutomationRunner.swift */; };
+		96655823895B2F4B35F244FF /* AssistantAutomationRunner.swift in Sources */ = {isa = PBXBuildFile; fileRef = C503776539E0F1DDF9C80A7A /* AssistantAutomationRunner.swift */; };
+		B5ABC222E5E95B71E07BE20C /* EventKitCalendar.swift in Sources */ = {isa = PBXBuildFile; fileRef = C18B2FF60592760A18DEA9CF /* EventKitCalendar.swift */; };
+		676E43BD6C04B06564E1A4B2 /* GitCLIHistory.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8F75BB55CE078F3CB7AE4DC1 /* GitCLIHistory.swift */; };
+		7D77A10C57D4E65CC7219DED /* GitCLIHistory.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8F75BB55CE078F3CB7AE4DC1 /* GitCLIHistory.swift */; };
+		B30C1A8896B1E3E30C55C9C2 /* MCPHTTPClientTransport.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0078D1192D1C89463CA1BD68 /* MCPHTTPClientTransport.swift */; };
+		463E5A3B7FFD6FF4C01016D5 /* MCPStdioTransport.swift in Sources */ = {isa = PBXBuildFile; fileRef = 26CADDBA419DAD0EB60A7339 /* MCPStdioTransport.swift */; };
+		F3AA44FD43E0A1A48F49015C /* MCPStdioTransport.swift in Sources */ = {isa = PBXBuildFile; fileRef = 26CADDBA419DAD0EB60A7339 /* MCPStdioTransport.swift */; };
+		1502C7E4CFB91C2E3692D682 /* AutomationScheduleDescription.swift in Sources */ = {isa = PBXBuildFile; fileRef = FDFDF6AB71F10FC6AA921FA0 /* AutomationScheduleDescription.swift */; };
+		11D5A9BE10CD8C791F7BB545 /* AutomationScheduleDescription.swift in Sources */ = {isa = PBXBuildFile; fileRef = FDFDF6AB71F10FC6AA921FA0 /* AutomationScheduleDescription.swift */; };
+		1BA5BFD13DF8ECE81BE28F0A /* AutomationSession.swift in Sources */ = {isa = PBXBuildFile; fileRef = CFF239F79FDE4ACE7F712A47 /* AutomationSession.swift */; };
+		D2FC3D3EB5E55720469197A0 /* AutomationSession.swift in Sources */ = {isa = PBXBuildFile; fileRef = CFF239F79FDE4ACE7F712A47 /* AutomationSession.swift */; };
+		A8EFE1ABCA1BFCE54DB0F035 /* AutomationTemplates.swift in Sources */ = {isa = PBXBuildFile; fileRef = 52BB2A7548F9A3CDFDF17A63 /* AutomationTemplates.swift */; };
+		80ECB21BD1F72F40149A84D4 /* AutomationTemplates.swift in Sources */ = {isa = PBXBuildFile; fileRef = 52BB2A7548F9A3CDFDF17A63 /* AutomationTemplates.swift */; };
+		F3CB848898FED7D365B4D5BA /* AutomationToolbox.swift in Sources */ = {isa = PBXBuildFile; fileRef = 00C7F75503F3969972B2A275 /* AutomationToolbox.swift */; };
+		00E535CD1E752E5AC4BD2C55 /* AutomationToolbox.swift in Sources */ = {isa = PBXBuildFile; fileRef = 00C7F75503F3969972B2A275 /* AutomationToolbox.swift */; };
+		EB2267950B9510F0F8D76F27 /* BoardExporter.swift in Sources */ = {isa = PBXBuildFile; fileRef = 661BCB030D515ADE78061E15 /* BoardExporter.swift */; };
+		67283F506D284F0D34F7A1C9 /* BoardExporter.swift in Sources */ = {isa = PBXBuildFile; fileRef = 661BCB030D515ADE78061E15 /* BoardExporter.swift */; };
+		88C9D3ACA1C6F0EDCCFB16AE /* BoardImporter.swift in Sources */ = {isa = PBXBuildFile; fileRef = 48A9EAA440761B50146706C6 /* BoardImporter.swift */; };
+		AB636168FEBF92A469DF2779 /* BoardImporter.swift in Sources */ = {isa = PBXBuildFile; fileRef = 48A9EAA440761B50146706C6 /* BoardImporter.swift */; };
+		ADDE263653DAF59C324AE10D /* BoardTransferSession.swift in Sources */ = {isa = PBXBuildFile; fileRef = 85C452C012DF6E22EE59B592 /* BoardTransferSession.swift */; };
+		068BC2F166D8B98C24C94609 /* BoardTransferSession.swift in Sources */ = {isa = PBXBuildFile; fileRef = 85C452C012DF6E22EE59B592 /* BoardTransferSession.swift */; };
+		F89552FE9860163DCCBA17E1 /* CalendarPort.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5F8953CA29573FFBF3864267 /* CalendarPort.swift */; };
+		FB4079ED5FB7A0C449D3C9AA /* CalendarPort.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5F8953CA29573FFBF3864267 /* CalendarPort.swift */; };
+		A55AD5E9515C8152A3A567F6 /* CalendarToolbox.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9727D2BDC7BD1524F82D13FA /* CalendarToolbox.swift */; };
+		812405E220A14FF0D54D6A4B /* CalendarToolbox.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9727D2BDC7BD1524F82D13FA /* CalendarToolbox.swift */; };
+		1EF55861DB6ADE825C289CD9 /* DueReminderSession.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7058963CB5EF11998A3377A8 /* DueReminderSession.swift */; };
+		B9E9FDEDDE5289030BDD81DB /* DueReminderSession.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7058963CB5EF11998A3377A8 /* DueReminderSession.swift */; };
+		C985171A40BE3760D4C20303 /* ExternalMCPProvider.swift in Sources */ = {isa = PBXBuildFile; fileRef = 62D330F6A60D1247D7013302 /* ExternalMCPProvider.swift */; };
+		11E369E703B32A23145FB662 /* ExternalMCPProvider.swift in Sources */ = {isa = PBXBuildFile; fileRef = 62D330F6A60D1247D7013302 /* ExternalMCPProvider.swift */; };
+		ABFC7A5E7AB46B0FF8CED4A3 /* FileDialogPort.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3DBA5DCE3988E9A888AC9564 /* FileDialogPort.swift */; };
+		3995E00AE7A996D4C21028EE /* FileDialogPort.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3DBA5DCE3988E9A888AC9564 /* FileDialogPort.swift */; };
+		BC30DA9F82377BF228FD9688 /* GitHistoryPort.swift in Sources */ = {isa = PBXBuildFile; fileRef = 51D9DC2A9ED88FA7F62A6204 /* GitHistoryPort.swift */; };
+		FCEF6CC3AE7FDBC9D31B072A /* GitHistoryPort.swift in Sources */ = {isa = PBXBuildFile; fileRef = 51D9DC2A9ED88FA7F62A6204 /* GitHistoryPort.swift */; };
+		F06AE3B73792CA94D7EBB1F4 /* GitToolbox.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2388892E0654EE747AC4E36B /* GitToolbox.swift */; };
+		73A913682545990CD1DDCB65 /* GitToolbox.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2388892E0654EE747AC4E36B /* GitToolbox.swift */; };
+		02DB21EB2450440962B261A5 /* KeyedSecretStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 50A4F156AC6EC46865276607 /* KeyedSecretStore.swift */; };
+		98DC6786AC282BE11F3BBB2F /* KeyedSecretStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 50A4F156AC6EC46865276607 /* KeyedSecretStore.swift */; };
+		E3D456041807A37737E894C2 /* MCPClientSession.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8F346A6BFA4E20D081792B24 /* MCPClientSession.swift */; };
+		FB1879C2052DE631CB8D908A /* MCPClientSession.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8F346A6BFA4E20D081792B24 /* MCPClientSession.swift */; };
+		D1B52499673ED98C0F6F0E40 /* MCPClientTransport.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9D60E2915770D2EE9B18CDA8 /* MCPClientTransport.swift */; };
+		D3EFFA88D7366780D49799D3 /* MCPClientTransport.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9D60E2915770D2EE9B18CDA8 /* MCPClientTransport.swift */; };
+		8C92B4D40A7DE9F0ECB513EF /* MCPClientWire.swift in Sources */ = {isa = PBXBuildFile; fileRef = AD79247EDAC50C1D25DCDC6C /* MCPClientWire.swift */; };
+		B9C930B0D0AA5554B58CD56E /* MCPClientWire.swift in Sources */ = {isa = PBXBuildFile; fileRef = AD79247EDAC50C1D25DCDC6C /* MCPClientWire.swift */; };
+		2BEE3DFE026374326DE713DF /* PolicyFilteredTools.swift in Sources */ = {isa = PBXBuildFile; fileRef = EEF06576B0DD04CBDE7080EB /* PolicyFilteredTools.swift */; };
+		B14C89D3A7A1EE5116F2A699 /* PolicyFilteredTools.swift in Sources */ = {isa = PBXBuildFile; fileRef = EEF06576B0DD04CBDE7080EB /* PolicyFilteredTools.swift */; };
+		5271C4EBA7634B9708285103 /* ProjectSession.swift in Sources */ = {isa = PBXBuildFile; fileRef = D5F9E2CB2CE0AFC9C25A36AD /* ProjectSession.swift */; };
+		C85AE9F8114E7C1944D2A5C0 /* ProjectSession.swift in Sources */ = {isa = PBXBuildFile; fileRef = D5F9E2CB2CE0AFC9C25A36AD /* ProjectSession.swift */; };
+		0230C6DDCDE9B88A484CEF1A /* ProjectToolbox.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1A04E15A206ACCF78325B86D /* ProjectToolbox.swift */; };
+		1D34CEF9A72B2510A53341CA /* ProjectToolbox.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1A04E15A206ACCF78325B86D /* ProjectToolbox.swift */; };
+		9A3FFA5F387FB59DD296519F /* ShortcutProvider.swift in Sources */ = {isa = PBXBuildFile; fileRef = E6B07E51B036A89CD946FFA7 /* ShortcutProvider.swift */; };
+		EFEF2BE61B13D56446B1F1A6 /* ShortcutProvider.swift in Sources */ = {isa = PBXBuildFile; fileRef = E6B07E51B036A89CD946FFA7 /* ShortcutProvider.swift */; };
+		82EC090567F77AB8A0312D4C /* KeychainKeyedSecretStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = B405D858C038FC2FC64AD7F9 /* KeychainKeyedSecretStore.swift */; };
+		DE040136B93E436626B086E1 /* AutomationEditorSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = 88D811FB7A44B38944847EEC /* AutomationEditorSheet.swift */; };
+		4DF1C1E60395BDDA8782ABD8 /* AutomationForm.swift in Sources */ = {isa = PBXBuildFile; fileRef = B3FDE42E10F3E692D6C9C44C /* AutomationForm.swift */; };
+		0FB5CD6D843FC60EEA1A569B /* AutomationsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 196258A357AF0E8E09AF1678 /* AutomationsView.swift */; };
+		DD70ABEDFDC1C54EB6F84740 /* CalendarIntegrationCard.swift in Sources */ = {isa = PBXBuildFile; fileRef = F90D239FA50AE18055CEAC45 /* CalendarIntegrationCard.swift */; };
+		BC6D954CB90F16ED6D5748AE /* MCPServersCard.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2B5CAD3C040232784723FF36 /* MCPServersCard.swift */; };
+		7A63CD29ACEF46BB018A5906 /* ProjectEditorSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = 401DC1F83FA6152F64AA6606 /* ProjectEditorSheet.swift */; };
+		8A12BA70B631E74012D1D336 /* ProjectsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 41FAE2C462FA43678ECED544 /* ProjectsView.swift */; };
+		74A3ED83906CCEE6A50B8C42 /* RemindersTab.swift in Sources */ = {isa = PBXBuildFile; fileRef = 713155C9B3DF34A7F38866E9 /* RemindersTab.swift */; };
+		B92BE55CA2E3CF56475B716C /* FileDialogs.swift in Sources */ = {isa = PBXBuildFile; fileRef = 79802CC57B4198A929D9AFA8 /* FileDialogs.swift */; };
+		3E3D2A3EE91D405D90EC46FD /* UserNotificationCenterAdapter.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4C7F975EDAB0FE535E779244 /* UserNotificationCenterAdapter.swift */; };
+		BB0865A816E4112EA3AB3873 /* AssistantAutomationRunnerTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B82B674F96DEB5E3F58A6EEF /* AssistantAutomationRunnerTests.swift */; };
+		5A6510B9DF843CA5EB61862A /* AutomationSessionTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = DF3C636054C436816FEC1FC9 /* AutomationSessionTests.swift */; };
+		2D22D338EF8DBB724F3E8CC1 /* AutomationTemplatesTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B84C226B04CB7575FD65CF8D /* AutomationTemplatesTests.swift */; };
+		41F549700BD647F3951A6C86 /* AutomationToolboxTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A61302D80EB46D513BB5B1E2 /* AutomationToolboxTests.swift */; };
+		DCFBFFFEC608DD333CF48154 /* BoardTransferTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 590F4AEAEA2BA7FDB5D25BB8 /* BoardTransferTests.swift */; };
+		06B065CCEE4F70B3BC7B6C29 /* CalendarToolboxTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 81753E551DBE0E636CC0617B /* CalendarToolboxTests.swift */; };
+		617F99FB3D66F186BF828DEE /* DueReminderTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = FE634BB1EFBA910E6C41833C /* DueReminderTests.swift */; };
+		C77DC29AF1047BB4402AAC7F /* GitCLIHistoryTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9CEB53E19226DB37F1B041EA /* GitCLIHistoryTests.swift */; };
+		016AAED7449FC31D0BDA8C1E /* LibsqlAutomationTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2B47C0D09A7094A36709E804 /* LibsqlAutomationTests.swift */; };
+		BC3624033B6E8B550281D542 /* MCPClientSessionTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 556F4955480EE114647CE9A1 /* MCPClientSessionTests.swift */; };
+		9F2E9590C8C0DFD7BAAF85C5 /* MCPClientWireTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = F73B0A545B189039783B2027 /* MCPClientWireTests.swift */; };
+		7C13CE48346E574FBB600D18 /* MCPStdioTransportTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5BFE6A23FF1EA88DA6E69203 /* MCPStdioTransportTests.swift */; };
+		0A3CAA5CC8AF52B173555B65 /* ProjectSessionTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 12AC3D1FB23D98E71EF9C7D8 /* ProjectSessionTests.swift */; };
+		CB7D1ABA379C9E229692ECEE /* AutomationComposition.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0670B3BFAE4437E4934F8FB2 /* AutomationComposition.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
+		C4A1B2C3D4E5F60718293A01 /* AutomationTrace.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = AutomationTrace.swift; sourceTree = "<group>"; };
+		C4A1B2C3D4E5F60718293A04 /* AutomationRunDetailsSheet.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = Automations/AutomationRunDetailsSheet.swift; sourceTree = "<group>"; };
+		C4A1B2C3D4E5F60718293A06 /* AutomationTraceTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = AutomationTraceTests.swift; sourceTree = "<group>"; };
+		C3A1B2C3D4E5F60718293A01 /* SlackMCPPort.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = SlackMCPPort.swift; sourceTree = "<group>"; };
+		C3A1B2C3D4E5F60718293A04 /* SlackMCPPortTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = SlackMCPPortTests.swift; sourceTree = "<group>"; };
+		C2A1B2C3D4E5F60718293A01 /* MCPOAuth.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = MCPOAuth.swift; sourceTree = "<group>"; };
+		C2A1B2C3D4E5F60718293A04 /* MCPOAuthManager.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = MCPOAuthManager.swift; sourceTree = "<group>"; };
+		C2A1B2C3D4E5F60718293A06 /* MCPOAuthTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = MCPOAuthTests.swift; sourceTree = "<group>"; };
 		016EC457A520EAB5D8F93174 /* ModelCatalogPort.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = ModelCatalogPort.swift; sourceTree = "<group>"; };
 		05271BE904646C4025DE6038 /* Freya.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Freya.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		094E5E109AC71D4F3A819106 /* NotchBehavior.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = NotchBehavior.swift; sourceTree = "<group>"; };
@@ -237,6 +339,7 @@
 		30801F5EF1C49F8B125960C3 /* Dictation.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = Dictation.swift; sourceTree = "<group>"; };
 		3182D578AB9006A4F206072E /* SettingsWindowController.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = SettingsWindowController.swift; sourceTree = "<group>"; };
 		841F0B3694B7555FC478050C /* CardEditorWindowPresenter.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = CardEditorWindowPresenter.swift; sourceTree = "<group>"; };
+		A1B2C3D4E5F60718293A4B5C /* Theme.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = Theme.swift; sourceTree = "<group>"; };
 		33BBA7D7D5802ED7DDB5B532 /* PersonalizationStyle.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = PersonalizationStyle.swift; sourceTree = "<group>"; };
 		3449B3CC4CE8E92F5B4CE16A /* OpenAICompatibleClient.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = OpenAICompatibleClient.swift; sourceTree = "<group>"; };
 		3754CA29E91B2C32C0AB7A48 /* DebugOptions.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = DebugOptions.swift; sourceTree = "<group>"; };
@@ -387,22 +490,23 @@
 		094B4A54FB3D8563EBF9A006 /* SlackPort.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = SlackPort.swift; sourceTree = "<group>"; };
 		435C23BDFFF8C469CAEB4C14 /* SlackShareSession.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = SlackShareSession.swift; sourceTree = "<group>"; };
 		F5F552E0D2CF51B2AFD8BA98 /* SlackMessageFormatter.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = SlackMessageFormatter.swift; sourceTree = "<group>"; };
-		5B534D7B378DD1EF7271148B /* SlackWire.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = SlackWire.swift; sourceTree = "<group>"; };
+		5E4461C2E8B4508011B5DBDA /* MCPServerConfig.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = MCPServerConfig.swift; sourceTree = "<group>"; };
+		2E36DB44CFEBA2AEBC1B37B4 /* NotificationPort.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = NotificationPort.swift; sourceTree = "<group>"; };
+		0C03FE5450CBEBFA6B39B56B /* Project.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = Project.swift; sourceTree = "<group>"; };
+		5F5EB0A0A62652C88B1AC41D /* Automation.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = Automation.swift; sourceTree = "<group>"; };
 		30A6856C7948A6A278E7180A /* ChecklistStore.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = ChecklistStore.swift; sourceTree = "<group>"; };
 		12945D41F362927C9B0327C0 /* ExternalAccessStatus.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = ExternalAccessStatus.swift; sourceTree = "<group>"; };
 		E5BB918DCC2C2241E80E08FA /* MCPWire.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = MCPWire.swift; sourceTree = "<group>"; };
 		3114C5FE7942FC224C746100 /* BoardToolbox.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = BoardToolbox.swift; sourceTree = "<group>"; };
 		E03124BB1FD1DEC7955C1BDA /* AITools.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = AITools.swift; sourceTree = "<group>"; };
+		B1B2C3D4E5F60718293A4B5C /* MainNavigation.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = MainNavigation.swift; sourceTree = "<group>"; };
 		4656813514DBDF48947BFE68 /* MainRail.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = MainRail.swift; sourceTree = "<group>"; };
 		87A0E6F42238F21B4F73315D /* TasksPanel.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = TasksPanel.swift; sourceTree = "<group>"; };
 		7137DCBB7D172A1E72449F68 /* IntegrationsView.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = IntegrationsView.swift; sourceTree = "<group>"; };
 		7956347A9CF0AA78A0141B25 /* IntegrationCard.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = IntegrationCard.swift; sourceTree = "<group>"; };
-		9D6103312FA422F3EDEAE453 /* SlackIntegrationCard.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = SlackIntegrationCard.swift; sourceTree = "<group>"; };
 		90F650A7E73E7B4DDAB13F24 /* MCPIntegrationCard.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = MCPIntegrationCard.swift; sourceTree = "<group>"; };
-		678954911EAC3ED27A34CE73 /* SlackWebAPIClient.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = SlackWebAPIClient.swift; sourceTree = "<group>"; };
 		E5310B29C815225886314C11 /* MCPHTTPServer.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = MCPHTTPServer.swift; sourceTree = "<group>"; };
 		20B242D5BAEEEC50EA1B502E /* SlackShareSessionTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = SlackShareSessionTests.swift; sourceTree = "<group>"; };
-		219AE9B38792C94056502081 /* SlackWireTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = SlackWireTests.swift; sourceTree = "<group>"; };
 		49044D378D36EF560EC70EAB /* LibsqlChecklistTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = LibsqlChecklistTests.swift; sourceTree = "<group>"; };
 		9AC1173DB20482118EC58AE9 /* BoardChecklistTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = BoardChecklistTests.swift; sourceTree = "<group>"; };
 		401322AEE1E0B91A9BCA4DDC /* TeleprompterDelayTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = TeleprompterDelayTests.swift; sourceTree = "<group>"; };
@@ -411,6 +515,58 @@
 		93AE78B056A9CFA292E44EFF /* MCPWireTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = MCPWireTests.swift; sourceTree = "<group>"; };
 		F968A8BD16D5B195DA42C39F /* BoardToolboxTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = BoardToolboxTests.swift; sourceTree = "<group>"; };
 		D3DFED91BD2205965EAD410F /* BoardEditorSheet.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = BoardEditorSheet.swift; sourceTree = "<group>"; };
+		C503776539E0F1DDF9C80A7A /* AssistantAutomationRunner.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = AssistantAutomationRunner.swift; sourceTree = "<group>"; };
+		C18B2FF60592760A18DEA9CF /* EventKitCalendar.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = EventKitCalendar.swift; sourceTree = "<group>"; };
+		8F75BB55CE078F3CB7AE4DC1 /* GitCLIHistory.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = GitCLIHistory.swift; sourceTree = "<group>"; };
+		0078D1192D1C89463CA1BD68 /* MCPHTTPClientTransport.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = MCPHTTPClientTransport.swift; sourceTree = "<group>"; };
+		26CADDBA419DAD0EB60A7339 /* MCPStdioTransport.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = MCPStdioTransport.swift; sourceTree = "<group>"; };
+		FDFDF6AB71F10FC6AA921FA0 /* AutomationScheduleDescription.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = AutomationScheduleDescription.swift; sourceTree = "<group>"; };
+		CFF239F79FDE4ACE7F712A47 /* AutomationSession.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = AutomationSession.swift; sourceTree = "<group>"; };
+		52BB2A7548F9A3CDFDF17A63 /* AutomationTemplates.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = AutomationTemplates.swift; sourceTree = "<group>"; };
+		00C7F75503F3969972B2A275 /* AutomationToolbox.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = AutomationToolbox.swift; sourceTree = "<group>"; };
+		661BCB030D515ADE78061E15 /* BoardExporter.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = BoardExporter.swift; sourceTree = "<group>"; };
+		48A9EAA440761B50146706C6 /* BoardImporter.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = BoardImporter.swift; sourceTree = "<group>"; };
+		85C452C012DF6E22EE59B592 /* BoardTransferSession.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = BoardTransferSession.swift; sourceTree = "<group>"; };
+		5F8953CA29573FFBF3864267 /* CalendarPort.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = CalendarPort.swift; sourceTree = "<group>"; };
+		9727D2BDC7BD1524F82D13FA /* CalendarToolbox.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = CalendarToolbox.swift; sourceTree = "<group>"; };
+		7058963CB5EF11998A3377A8 /* DueReminderSession.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = DueReminderSession.swift; sourceTree = "<group>"; };
+		62D330F6A60D1247D7013302 /* ExternalMCPProvider.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = ExternalMCPProvider.swift; sourceTree = "<group>"; };
+		3DBA5DCE3988E9A888AC9564 /* FileDialogPort.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = FileDialogPort.swift; sourceTree = "<group>"; };
+		51D9DC2A9ED88FA7F62A6204 /* GitHistoryPort.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = GitHistoryPort.swift; sourceTree = "<group>"; };
+		2388892E0654EE747AC4E36B /* GitToolbox.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = GitToolbox.swift; sourceTree = "<group>"; };
+		50A4F156AC6EC46865276607 /* KeyedSecretStore.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = KeyedSecretStore.swift; sourceTree = "<group>"; };
+		8F346A6BFA4E20D081792B24 /* MCPClientSession.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = MCPClientSession.swift; sourceTree = "<group>"; };
+		9D60E2915770D2EE9B18CDA8 /* MCPClientTransport.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = MCPClientTransport.swift; sourceTree = "<group>"; };
+		AD79247EDAC50C1D25DCDC6C /* MCPClientWire.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = MCPClientWire.swift; sourceTree = "<group>"; };
+		EEF06576B0DD04CBDE7080EB /* PolicyFilteredTools.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = PolicyFilteredTools.swift; sourceTree = "<group>"; };
+		D5F9E2CB2CE0AFC9C25A36AD /* ProjectSession.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = ProjectSession.swift; sourceTree = "<group>"; };
+		1A04E15A206ACCF78325B86D /* ProjectToolbox.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = ProjectToolbox.swift; sourceTree = "<group>"; };
+		E6B07E51B036A89CD946FFA7 /* ShortcutProvider.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = ShortcutProvider.swift; sourceTree = "<group>"; };
+		B405D858C038FC2FC64AD7F9 /* KeychainKeyedSecretStore.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = KeychainKeyedSecretStore.swift; sourceTree = "<group>"; };
+		88D811FB7A44B38944847EEC /* AutomationEditorSheet.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = Automations/AutomationEditorSheet.swift; sourceTree = "<group>"; };
+		B3FDE42E10F3E692D6C9C44C /* AutomationForm.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = Automations/AutomationForm.swift; sourceTree = "<group>"; };
+		196258A357AF0E8E09AF1678 /* AutomationsView.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = Automations/AutomationsView.swift; sourceTree = "<group>"; };
+		F90D239FA50AE18055CEAC45 /* CalendarIntegrationCard.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = CalendarIntegrationCard.swift; sourceTree = "<group>"; };
+		2B5CAD3C040232784723FF36 /* MCPServersCard.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = MCPServersCard.swift; sourceTree = "<group>"; };
+		401DC1F83FA6152F64AA6606 /* ProjectEditorSheet.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = Projects/ProjectEditorSheet.swift; sourceTree = "<group>"; };
+		41FAE2C462FA43678ECED544 /* ProjectsView.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = Projects/ProjectsView.swift; sourceTree = "<group>"; };
+		713155C9B3DF34A7F38866E9 /* RemindersTab.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = RemindersTab.swift; sourceTree = "<group>"; };
+		79802CC57B4198A929D9AFA8 /* FileDialogs.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = FileDialogs.swift; sourceTree = "<group>"; };
+		4C7F975EDAB0FE535E779244 /* UserNotificationCenterAdapter.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = UserNotificationCenterAdapter.swift; sourceTree = "<group>"; };
+		B82B674F96DEB5E3F58A6EEF /* AssistantAutomationRunnerTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = AssistantAutomationRunnerTests.swift; sourceTree = "<group>"; };
+		DF3C636054C436816FEC1FC9 /* AutomationSessionTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = AutomationSessionTests.swift; sourceTree = "<group>"; };
+		B84C226B04CB7575FD65CF8D /* AutomationTemplatesTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = AutomationTemplatesTests.swift; sourceTree = "<group>"; };
+		A61302D80EB46D513BB5B1E2 /* AutomationToolboxTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = AutomationToolboxTests.swift; sourceTree = "<group>"; };
+		590F4AEAEA2BA7FDB5D25BB8 /* BoardTransferTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = BoardTransferTests.swift; sourceTree = "<group>"; };
+		81753E551DBE0E636CC0617B /* CalendarToolboxTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = CalendarToolboxTests.swift; sourceTree = "<group>"; };
+		FE634BB1EFBA910E6C41833C /* DueReminderTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = DueReminderTests.swift; sourceTree = "<group>"; };
+		9CEB53E19226DB37F1B041EA /* GitCLIHistoryTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = GitCLIHistoryTests.swift; sourceTree = "<group>"; };
+		2B47C0D09A7094A36709E804 /* LibsqlAutomationTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = LibsqlAutomationTests.swift; sourceTree = "<group>"; };
+		556F4955480EE114647CE9A1 /* MCPClientSessionTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = MCPClientSessionTests.swift; sourceTree = "<group>"; };
+		F73B0A545B189039783B2027 /* MCPClientWireTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = MCPClientWireTests.swift; sourceTree = "<group>"; };
+		5BFE6A23FF1EA88DA6E69203 /* MCPStdioTransportTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = MCPStdioTransportTests.swift; sourceTree = "<group>"; };
+		12AC3D1FB23D98E71EF9C7D8 /* ProjectSessionTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = ProjectSessionTests.swift; sourceTree = "<group>"; };
+		0670B3BFAE4437E4934F8FB2 /* AutomationComposition.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = AutomationComposition.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -491,6 +647,8 @@
 				1C4E4B7355F3660A027719E1 /* NotchWindowController.swift */,
 				D688DD61C8A5349529010097 /* ScreenMetricsProvider.swift */,
 				B7CFB401720CFC8AB98A532C /* SettingsWindowController.swift */,
+				79802CC57B4198A929D9AFA8 /* FileDialogs.swift */,
+				4C7F975EDAB0FE535E779244 /* UserNotificationCenterAdapter.swift */,
 				841F0B3694B7555FC478050C /* CardEditorWindowPresenter.swift */,
 				8E09E7953CF4820CEC6D8840 /* TaskScheduler.swift */,
 			);
@@ -506,12 +664,19 @@
 				FC8EBD681032A0E889AAC858 /* History */,
 				59F0558D48191E8ECBAFE1B8 /* Board */,
 				8BE6B26476EA78B68FBA5505 /* ChatModule.swift */,
+				88D811FB7A44B38944847EEC /* AutomationEditorSheet.swift */,
+				B3FDE42E10F3E692D6C9C44C /* AutomationForm.swift */,
+				196258A357AF0E8E09AF1678 /* AutomationsView.swift */,
+				C4A1B2C3D4E5F60718293A04 /* AutomationRunDetailsSheet.swift */,
+				401DC1F83FA6152F64AA6606 /* ProjectEditorSheet.swift */,
+				41FAE2C462FA43678ECED544 /* ProjectsView.swift */,
 				4943999FC885DD709855A3DC /* CollapsedNotchView.swift */,
 				1B85401ADB3509F0D3C1B95A /* ExpandedNotchView.swift */,
 				C2A5FDDAF1A0F7309A8A769D /* ModuleContainer.swift */,
 				7FF7E6FF5BBB062B22E6BB60 /* NotchModule.swift */,
 				D7876D7AD76560EB43C5C3F9 /* NotchRootView.swift */,
 				33BBA7D7D5802ED7DDB5B532 /* PersonalizationStyle.swift */,
+				A1B2C3D4E5F60718293A4B5C /* Theme.swift */,
 				8E9749E0BE41AABE347A5D5D /* Settings */,
 				65B298FDA66880DC49457675 /* StatusDot.swift */,
 				CA9050C850A6B9587EDD049A /* Teleprompter */,
@@ -556,6 +721,7 @@
 				FDEDD26C693728726D856D0E /* SettingsBindings.swift */,
 				6B2154ECE3533CA2D4898EED /* SettingsView.swift */,
 				26DEB365B0CC01068BC1FCD0 /* TeleprompterTab.swift */,
+				713155C9B3DF34A7F38866E9 /* RemindersTab.swift */,
 				0A042AE193EA06FA0F2A6249 /* VoiceTab.swift */,
 			);
 			name = Settings;
@@ -581,7 +747,22 @@
 		A791CFCD00C8657088547FDB /* Tests */ = {
 			isa = PBXGroup;
 			children = (
-				219AE9B38792C94056502081 /* SlackWireTests.swift */,
+				B82B674F96DEB5E3F58A6EEF /* AssistantAutomationRunnerTests.swift */,
+				DF3C636054C436816FEC1FC9 /* AutomationSessionTests.swift */,
+				C4A1B2C3D4E5F60718293A06 /* AutomationTraceTests.swift */,
+				B84C226B04CB7575FD65CF8D /* AutomationTemplatesTests.swift */,
+				A61302D80EB46D513BB5B1E2 /* AutomationToolboxTests.swift */,
+				590F4AEAEA2BA7FDB5D25BB8 /* BoardTransferTests.swift */,
+				81753E551DBE0E636CC0617B /* CalendarToolboxTests.swift */,
+				FE634BB1EFBA910E6C41833C /* DueReminderTests.swift */,
+				9CEB53E19226DB37F1B041EA /* GitCLIHistoryTests.swift */,
+				2B47C0D09A7094A36709E804 /* LibsqlAutomationTests.swift */,
+				556F4955480EE114647CE9A1 /* MCPClientSessionTests.swift */,
+				C3A1B2C3D4E5F60718293A04 /* SlackMCPPortTests.swift */,
+				C2A1B2C3D4E5F60718293A06 /* MCPOAuthTests.swift */,
+				F73B0A545B189039783B2027 /* MCPClientWireTests.swift */,
+				5BFE6A23FF1EA88DA6E69203 /* MCPStdioTransportTests.swift */,
+				12AC3D1FB23D98E71EF9C7D8 /* ProjectSessionTests.swift */,
 				49044D378D36EF560EC70EAB /* LibsqlChecklistTests.swift */,
 				9AC1173DB20482118EC58AE9 /* BoardChecklistTests.swift */,
 				401322AEE1E0B91A9BCA4DDC /* TeleprompterDelayTests.swift */,
@@ -613,7 +794,34 @@
 		A88042D410F7AA80E99F861F /* Models */ = {
 			isa = PBXGroup;
 			children = (
-				5B534D7B378DD1EF7271148B /* SlackWire.swift */,
+				FDFDF6AB71F10FC6AA921FA0 /* AutomationScheduleDescription.swift */,
+				CFF239F79FDE4ACE7F712A47 /* AutomationSession.swift */,
+				C4A1B2C3D4E5F60718293A01 /* AutomationTrace.swift */,
+				52BB2A7548F9A3CDFDF17A63 /* AutomationTemplates.swift */,
+				00C7F75503F3969972B2A275 /* AutomationToolbox.swift */,
+				661BCB030D515ADE78061E15 /* BoardExporter.swift */,
+				48A9EAA440761B50146706C6 /* BoardImporter.swift */,
+				85C452C012DF6E22EE59B592 /* BoardTransferSession.swift */,
+				5F8953CA29573FFBF3864267 /* CalendarPort.swift */,
+				9727D2BDC7BD1524F82D13FA /* CalendarToolbox.swift */,
+				7058963CB5EF11998A3377A8 /* DueReminderSession.swift */,
+				62D330F6A60D1247D7013302 /* ExternalMCPProvider.swift */,
+				3DBA5DCE3988E9A888AC9564 /* FileDialogPort.swift */,
+				51D9DC2A9ED88FA7F62A6204 /* GitHistoryPort.swift */,
+				2388892E0654EE747AC4E36B /* GitToolbox.swift */,
+				50A4F156AC6EC46865276607 /* KeyedSecretStore.swift */,
+				8F346A6BFA4E20D081792B24 /* MCPClientSession.swift */,
+				C2A1B2C3D4E5F60718293A01 /* MCPOAuth.swift */,
+				9D60E2915770D2EE9B18CDA8 /* MCPClientTransport.swift */,
+				AD79247EDAC50C1D25DCDC6C /* MCPClientWire.swift */,
+				EEF06576B0DD04CBDE7080EB /* PolicyFilteredTools.swift */,
+				D5F9E2CB2CE0AFC9C25A36AD /* ProjectSession.swift */,
+				1A04E15A206ACCF78325B86D /* ProjectToolbox.swift */,
+				E6B07E51B036A89CD946FFA7 /* ShortcutProvider.swift */,
+				5E4461C2E8B4508011B5DBDA /* MCPServerConfig.swift */,
+				2E36DB44CFEBA2AEBC1B37B4 /* NotificationPort.swift */,
+				0C03FE5450CBEBFA6B39B56B /* Project.swift */,
+				5F5EB0A0A62652C88B1AC41D /* Automation.swift */,
 				30A6856C7948A6A278E7180A /* ChecklistStore.swift */,
 				12945D41F362927C9B0327C0 /* ExternalAccessStatus.swift */,
 				E5BB918DCC2C2241E80E08FA /* MCPWire.swift */,
@@ -621,6 +829,7 @@
 				E03124BB1FD1DEC7955C1BDA /* AITools.swift */,
 				F5F552E0D2CF51B2AFD8BA98 /* SlackMessageFormatter.swift */,
 				435C23BDFFF8C469CAEB4C14 /* SlackShareSession.swift */,
+				C3A1B2C3D4E5F60718293A01 /* SlackMCPPort.swift */,
 				094B4A54FB3D8563EBF9A006 /* SlackPort.swift */,
 				C8F1ECCA8B5FAEAC8C8D470D /* BoardLens.swift */,
 				3CE82559F2A54FD83BF053D2 /* MainSection.swift */,
@@ -667,6 +876,7 @@
 			children = (
 				D2ADCCDAA51732855AC5BFA0 /* LibsqlWorkStore.swift */,
 				26989CA2B185C0E7FFFD7FBC /* KeychainSecretStore.swift */,
+				B405D858C038FC2FC64AD7F9 /* KeychainKeyedSecretStore.swift */,
 				25B70E69DE64B4DFF3483654 /* UserDefaultsPreferencesStore.swift */,
 			);
 			name = Storage;
@@ -710,6 +920,7 @@
 			isa = PBXGroup;
 			children = (
 				3449B3CC4CE8E92F5B4CE16A /* OpenAICompatibleClient.swift */,
+				C503776539E0F1DDF9C80A7A /* AssistantAutomationRunner.swift */,
 			);
 			name = Assistant;
 			path = Assistant;
@@ -720,6 +931,7 @@
 			children = (
 				994BAC688C9EA6B59B3631DA /* AppDelegate.swift */,
 				7E4FADC69327623C920D3F49 /* DebugOptions.swift */,
+				0670B3BFAE4437E4934F8FB2 /* AutomationComposition.swift */,
 				77DE9E53420FAE818EBDCEBD /* FreyaApp.swift */,
 			);
 			name = App;
@@ -755,6 +967,7 @@
 			children = (
 				87A0E6F42238F21B4F73315D /* TasksPanel.swift */,
 				4656813514DBDF48947BFE68 /* MainRail.swift */,
+				B1B2C3D4E5F60718293A4B5C /* MainNavigation.swift */,
 				75E017A4F2C4127F892D013A /* MainView.swift */,
 			);
 			name = Main;
@@ -766,7 +979,8 @@
 			children = (
 				7137DCBB7D172A1E72449F68 /* IntegrationsView.swift */,
 				7956347A9CF0AA78A0141B25 /* IntegrationCard.swift */,
-				9D6103312FA422F3EDEAE453 /* SlackIntegrationCard.swift */,
+				F90D239FA50AE18055CEAC45 /* CalendarIntegrationCard.swift */,
+				2B5CAD3C040232784723FF36 /* MCPServersCard.swift */,
 				90F650A7E73E7B4DDAB13F24 /* MCPIntegrationCard.swift */,
 			);
 			name = Integrations;
@@ -776,7 +990,11 @@
 		D2D60E94F251BEFDC8E1126C /* Integrations */ = {
 			isa = PBXGroup;
 			children = (
-				678954911EAC3ED27A34CE73 /* SlackWebAPIClient.swift */,
+				C18B2FF60592760A18DEA9CF /* EventKitCalendar.swift */,
+				8F75BB55CE078F3CB7AE4DC1 /* GitCLIHistory.swift */,
+				0078D1192D1C89463CA1BD68 /* MCPHTTPClientTransport.swift */,
+				26CADDBA419DAD0EB60A7339 /* MCPStdioTransport.swift */,
+				C2A1B2C3D4E5F60718293A04 /* MCPOAuthManager.swift */,
 				E5310B29C815225886314C11 /* MCPHTTPServer.swift */,
 			);
 			name = Integrations;
@@ -883,24 +1101,70 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				CB7D1ABA379C9E229692ECEE /* AutomationComposition.swift in Sources */,
+				8B25BDB4CE373B1D42F1826B /* AssistantAutomationRunner.swift in Sources */,
+				B5ABC222E5E95B71E07BE20C /* EventKitCalendar.swift in Sources */,
+				676E43BD6C04B06564E1A4B2 /* GitCLIHistory.swift in Sources */,
+				B30C1A8896B1E3E30C55C9C2 /* MCPHTTPClientTransport.swift in Sources */,
+				463E5A3B7FFD6FF4C01016D5 /* MCPStdioTransport.swift in Sources */,
+				1502C7E4CFB91C2E3692D682 /* AutomationScheduleDescription.swift in Sources */,
+				1BA5BFD13DF8ECE81BE28F0A /* AutomationSession.swift in Sources */,
+				C4A1B2C3D4E5F60718293A02 /* AutomationTrace.swift in Sources */,
+				C4A1B2C3D4E5F60718293A05 /* AutomationRunDetailsSheet.swift in Sources */,
+				A8EFE1ABCA1BFCE54DB0F035 /* AutomationTemplates.swift in Sources */,
+				F3CB848898FED7D365B4D5BA /* AutomationToolbox.swift in Sources */,
+				EB2267950B9510F0F8D76F27 /* BoardExporter.swift in Sources */,
+				88C9D3ACA1C6F0EDCCFB16AE /* BoardImporter.swift in Sources */,
+				ADDE263653DAF59C324AE10D /* BoardTransferSession.swift in Sources */,
+				F89552FE9860163DCCBA17E1 /* CalendarPort.swift in Sources */,
+				A55AD5E9515C8152A3A567F6 /* CalendarToolbox.swift in Sources */,
+				1EF55861DB6ADE825C289CD9 /* DueReminderSession.swift in Sources */,
+				C985171A40BE3760D4C20303 /* ExternalMCPProvider.swift in Sources */,
+				ABFC7A5E7AB46B0FF8CED4A3 /* FileDialogPort.swift in Sources */,
+				BC30DA9F82377BF228FD9688 /* GitHistoryPort.swift in Sources */,
+				F06AE3B73792CA94D7EBB1F4 /* GitToolbox.swift in Sources */,
+				02DB21EB2450440962B261A5 /* KeyedSecretStore.swift in Sources */,
+				E3D456041807A37737E894C2 /* MCPClientSession.swift in Sources */,
+				C2A1B2C3D4E5F60718293A02 /* MCPOAuth.swift in Sources */,
+				C2A1B2C3D4E5F60718293A05 /* MCPOAuthManager.swift in Sources */,
+				D1B52499673ED98C0F6F0E40 /* MCPClientTransport.swift in Sources */,
+				8C92B4D40A7DE9F0ECB513EF /* MCPClientWire.swift in Sources */,
+				2BEE3DFE026374326DE713DF /* PolicyFilteredTools.swift in Sources */,
+				5271C4EBA7634B9708285103 /* ProjectSession.swift in Sources */,
+				0230C6DDCDE9B88A484CEF1A /* ProjectToolbox.swift in Sources */,
+				9A3FFA5F387FB59DD296519F /* ShortcutProvider.swift in Sources */,
+				82EC090567F77AB8A0312D4C /* KeychainKeyedSecretStore.swift in Sources */,
+				DE040136B93E436626B086E1 /* AutomationEditorSheet.swift in Sources */,
+				4DF1C1E60395BDDA8782ABD8 /* AutomationForm.swift in Sources */,
+				0FB5CD6D843FC60EEA1A569B /* AutomationsView.swift in Sources */,
+				DD70ABEDFDC1C54EB6F84740 /* CalendarIntegrationCard.swift in Sources */,
+				BC6D954CB90F16ED6D5748AE /* MCPServersCard.swift in Sources */,
+				7A63CD29ACEF46BB018A5906 /* ProjectEditorSheet.swift in Sources */,
+				8A12BA70B631E74012D1D336 /* ProjectsView.swift in Sources */,
+				74A3ED83906CCEE6A50B8C42 /* RemindersTab.swift in Sources */,
+				B92BE55CA2E3CF56475B716C /* FileDialogs.swift in Sources */,
+				3E3D2A3EE91D405D90EC46FD /* UserNotificationCenterAdapter.swift in Sources */,
 				BC429136E64D95AA1BF1D2A3 /* BoardEditorSheet.swift in Sources */,
 				ADA64842EC42F7DC85AF2177 /* BoardLens.swift in Sources */,
 				DAB1938768F5BF231F417855 /* SlackPort.swift in Sources */,
 				CBEB41726F7A73DB2A307230 /* SlackShareSession.swift in Sources */,
+				C3A1B2C3D4E5F60718293A02 /* SlackMCPPort.swift in Sources */,
 				7FD1A2D4F47C7FCA03E8292D /* SlackMessageFormatter.swift in Sources */,
-				98DBBB98A0440C3227CB810A /* SlackWire.swift in Sources */,
+				CD74A4CA3B86BC8872E39496 /* MCPServerConfig.swift in Sources */,
+				52E60AFA65C0AE82CD7560E4 /* NotificationPort.swift in Sources */,
+				D6E7684FC4DC2EACF70C31F5 /* Project.swift in Sources */,
+				6CB2A0E4E9F5A8EDEC285CEF /* Automation.swift in Sources */,
 				098AFE7B1E9F1A0D4E36E919 /* ChecklistStore.swift in Sources */,
 				5F881544265E1AAB086E4711 /* ExternalAccessStatus.swift in Sources */,
 				A3AEE57941234A56A02CBF09 /* MCPWire.swift in Sources */,
 				0B5D1655A42DEE21061EE38E /* BoardToolbox.swift in Sources */,
 				B7236CDC5E2DBC1EA40B311A /* AITools.swift in Sources */,
 				24BB7527B7E02EC73F1CBC77 /* MainRail.swift in Sources */,
+				B1B2C3D4E5F60718293A4B5D /* MainNavigation.swift in Sources */,
 				1D14FD566B8B672C8D926404 /* TasksPanel.swift in Sources */,
 				9F6DC60E966324F44F584992 /* IntegrationsView.swift in Sources */,
 				15A1DFE8DC62D3EDE7BC71A4 /* IntegrationCard.swift in Sources */,
-				A3823D521BE680FE551EC07D /* SlackIntegrationCard.swift in Sources */,
 				73F41AE2C3DBDBD3F86451C4 /* MCPIntegrationCard.swift in Sources */,
-				B743AC89D9FF3CD7E436388E /* SlackWebAPIClient.swift in Sources */,
 				14C5FB135D51D74B741B013E /* MCPHTTPServer.swift in Sources */,
 				A920F4392C3871BAA00AFFD8 /* BoardStore.swift in Sources */,
 				1D31EC4E10C709A5C3E8F2D4 /* BoardSession.swift in Sources */,
@@ -957,6 +1221,7 @@
 				018B7A14817ED39055F5D6E1 /* NotchModule.swift in Sources */,
 				3F0A882BAE0EBCABF6D89745 /* NotchRootView.swift in Sources */,
 				E3A64FCFD61DCF3484539BE2 /* PersonalizationStyle.swift in Sources */,
+				A1B2C3D4E5F60718293A4B5D /* Theme.swift in Sources */,
 				684CB6317E1933F5EA40FA15 /* AISettingsTab.swift in Sources */,
 				0F8A779CF3DCBE1159845C7F /* AboutTab.swift in Sources */,
 				40340A7C359DAB1997245EB7 /* FeaturesTab.swift in Sources */,
@@ -985,11 +1250,59 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				96655823895B2F4B35F244FF /* AssistantAutomationRunner.swift in Sources */,
+				7D77A10C57D4E65CC7219DED /* GitCLIHistory.swift in Sources */,
+				F3AA44FD43E0A1A48F49015C /* MCPStdioTransport.swift in Sources */,
+				11D5A9BE10CD8C791F7BB545 /* AutomationScheduleDescription.swift in Sources */,
+				D2FC3D3EB5E55720469197A0 /* AutomationSession.swift in Sources */,
+				C4A1B2C3D4E5F60718293A03 /* AutomationTrace.swift in Sources */,
+				C5A1B2C3D4E5F60718293A01 /* AutomationForm.swift in Sources */,
+				80ECB21BD1F72F40149A84D4 /* AutomationTemplates.swift in Sources */,
+				00E535CD1E752E5AC4BD2C55 /* AutomationToolbox.swift in Sources */,
+				67283F506D284F0D34F7A1C9 /* BoardExporter.swift in Sources */,
+				AB636168FEBF92A469DF2779 /* BoardImporter.swift in Sources */,
+				068BC2F166D8B98C24C94609 /* BoardTransferSession.swift in Sources */,
+				FB4079ED5FB7A0C449D3C9AA /* CalendarPort.swift in Sources */,
+				812405E220A14FF0D54D6A4B /* CalendarToolbox.swift in Sources */,
+				B9E9FDEDDE5289030BDD81DB /* DueReminderSession.swift in Sources */,
+				11E369E703B32A23145FB662 /* ExternalMCPProvider.swift in Sources */,
+				3995E00AE7A996D4C21028EE /* FileDialogPort.swift in Sources */,
+				FCEF6CC3AE7FDBC9D31B072A /* GitHistoryPort.swift in Sources */,
+				73A913682545990CD1DDCB65 /* GitToolbox.swift in Sources */,
+				98DC6786AC282BE11F3BBB2F /* KeyedSecretStore.swift in Sources */,
+				FB1879C2052DE631CB8D908A /* MCPClientSession.swift in Sources */,
+				C2A1B2C3D4E5F60718293A03 /* MCPOAuth.swift in Sources */,
+				D3EFFA88D7366780D49799D3 /* MCPClientTransport.swift in Sources */,
+				B9C930B0D0AA5554B58CD56E /* MCPClientWire.swift in Sources */,
+				B14C89D3A7A1EE5116F2A699 /* PolicyFilteredTools.swift in Sources */,
+				C85AE9F8114E7C1944D2A5C0 /* ProjectSession.swift in Sources */,
+				1D34CEF9A72B2510A53341CA /* ProjectToolbox.swift in Sources */,
+				EFEF2BE61B13D56446B1F1A6 /* ShortcutProvider.swift in Sources */,
+				BB0865A816E4112EA3AB3873 /* AssistantAutomationRunnerTests.swift in Sources */,
+				5A6510B9DF843CA5EB61862A /* AutomationSessionTests.swift in Sources */,
+				C4A1B2C3D4E5F60718293A07 /* AutomationTraceTests.swift in Sources */,
+				2D22D338EF8DBB724F3E8CC1 /* AutomationTemplatesTests.swift in Sources */,
+				41F549700BD647F3951A6C86 /* AutomationToolboxTests.swift in Sources */,
+				DCFBFFFEC608DD333CF48154 /* BoardTransferTests.swift in Sources */,
+				06B065CCEE4F70B3BC7B6C29 /* CalendarToolboxTests.swift in Sources */,
+				617F99FB3D66F186BF828DEE /* DueReminderTests.swift in Sources */,
+				C77DC29AF1047BB4402AAC7F /* GitCLIHistoryTests.swift in Sources */,
+				016AAED7449FC31D0BDA8C1E /* LibsqlAutomationTests.swift in Sources */,
+				BC3624033B6E8B550281D542 /* MCPClientSessionTests.swift in Sources */,
+				C2A1B2C3D4E5F60718293A07 /* MCPOAuthTests.swift in Sources */,
+				9F2E9590C8C0DFD7BAAF85C5 /* MCPClientWireTests.swift in Sources */,
+				7C13CE48346E574FBB600D18 /* MCPStdioTransportTests.swift in Sources */,
+				0A3CAA5CC8AF52B173555B65 /* ProjectSessionTests.swift in Sources */,
 				B1CEB24D29EF94E94F31491B /* BoardLens.swift in Sources */,
 				157154F79B55DBF75B50D2AC /* SlackPort.swift in Sources */,
 				71B3AD2E00271133E19D23D9 /* SlackShareSession.swift in Sources */,
+				C3A1B2C3D4E5F60718293A03 /* SlackMCPPort.swift in Sources */,
+				C3A1B2C3D4E5F60718293A05 /* SlackMCPPortTests.swift in Sources */,
 				502E3AEA0C59A61865907EBC /* SlackMessageFormatter.swift in Sources */,
-				1A2C4E0DE2019B9C952B0994 /* SlackWire.swift in Sources */,
+				0A3EEF1DA91DFF3B5D0CFF3E /* MCPServerConfig.swift in Sources */,
+				AB397D91202A41279EB595FC /* NotificationPort.swift in Sources */,
+				DDEF8275EFF85D933F9ADE03 /* Project.swift in Sources */,
+				ED7FD92BF59AC5880FA030A6 /* Automation.swift in Sources */,
 				7D1BFA147A009313834D985C /* ChecklistStore.swift in Sources */,
 				5093C76C18A65682D637C244 /* MCPHTTPServer.swift in Sources */,
 				9723299BF10075319A5934A1 /* ExternalAccessStatus.swift in Sources */,
@@ -997,7 +1310,6 @@
 				1F708A50DD5A73B954CACC65 /* BoardToolbox.swift in Sources */,
 				7404BD753190931D02D0F023 /* AITools.swift in Sources */,
 				B958DBD7086D6BBDF76C9F65 /* SlackShareSessionTests.swift in Sources */,
-				FE7281DCDE6B45D149DACC51 /* SlackWireTests.swift in Sources */,
 				5147E69B553D1B7DB9555BD2 /* LibsqlChecklistTests.swift in Sources */,
 				4000580D4AAB431875D5AAC6 /* BoardChecklistTests.swift in Sources */,
 				D40C1C0ADEFB598996003581 /* TeleprompterDelayTests.swift in Sources */,

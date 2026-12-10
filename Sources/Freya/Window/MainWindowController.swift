@@ -35,6 +35,7 @@ final class MainWindowController: NSObject, NSWindowDelegate {
             window.styleMask = [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView]
             window.title = "Freya"
             window.titlebarAppearsTransparent = true
+            window.titleVisibility = .hidden
             window.toolbarStyle = .unified
             window.isReleasedWhenClosed = false
             window.delegate = self

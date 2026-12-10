@@ -2,7 +2,7 @@ import Foundation
 
 /// The areas of the main window, shown as its rail.
 enum MainSection: String, CaseIterable, Identifiable {
-    case tasks, history, integrations
+    case tasks, history, automations, projects, integrations
 
     var id: String { rawValue }
 
@@ -10,6 +10,8 @@ enum MainSection: String, CaseIterable, Identifiable {
         switch self {
         case .tasks: "Tasks"
         case .history: "History"
+        case .automations: "Automations"
+        case .projects: "Projects"
         case .integrations: "Integrations"
         }
     }
@@ -19,6 +21,8 @@ enum MainSection: String, CaseIterable, Identifiable {
         switch self {
         case .tasks: "rectangle.split.3x1"
         case .history: "clock.arrow.circlepath"
+        case .automations: "bolt.badge.clock"
+        case .projects: "folder"
         case .integrations: "puzzlepiece.extension"
         }
     }
@@ -26,11 +30,11 @@ enum MainSection: String, CaseIterable, Identifiable {
     /// Whether the section shows the contextual panel (boards, views) between the rail and the content.
     var hasPanel: Bool { self == .tasks }
 
-    /// Whether the section is available with these flags. All are always on for now; a future
-    /// section that sits behind a flag answers here.
+    /// Whether the section is available with these flags. Projects only hold configuration, so they are always on.
     func isEnabled(in features: FeatureFlags) -> Bool {
         switch self {
-        case .tasks, .history, .integrations: true
+        case .automations: features.automations
+        case .tasks, .history, .projects, .integrations: true
         }
     }
 

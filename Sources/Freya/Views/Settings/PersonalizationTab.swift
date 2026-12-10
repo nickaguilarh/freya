@@ -19,9 +19,18 @@ struct PersonalizationTab: View {
                     }
                     .disabled(settings.preferences.personalization.assistantInstructions == Personalization.defaultInstructions)
                 }
+                Picker("Reply language", selection: settings.binding(\.personalization.language)) {
+                    ForEach(Personalization.ResponseLanguage.allCases, id: \.self) { Text($0.label).tag($0) }
+                }
+                Text("Added to the system prompt. Automatic follows the language you write in.")
+                    .font(.caption).foregroundStyle(.secondary)
             }
 
             Section("Appearance") {
+                Picker("Theme", selection: settings.binding(\.personalization.appearance)) {
+                    ForEach(Personalization.Appearance.allCases, id: \.self) { Text($0.label).tag($0) }
+                }
+                .pickerStyle(.segmented)
                 Picker("Text size", selection: settings.binding(\.personalization.textSize)) {
                     ForEach(Personalization.TextSize.allCases, id: \.self) { Text($0.rawValue.capitalized).tag($0) }
                 }
