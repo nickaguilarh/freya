@@ -21,11 +21,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private let externalAccess = ExternalAccessStatus()
 
     /// One database, three ports. Debug runs get one in-memory fake per port.
-    private struct Stores {
+    struct Stores {
         let work: any WorkStore
         let board: any BoardStore
         let history: any ChatHistoryStore
         let checklist: any ChecklistStore
+        let automation: any AutomationStore
+        let project: any ProjectStore
     }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
@@ -40,7 +42,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             store: debug.isActive ? InMemoryPreferencesStore(debug.preferences) : UserDefaultsPreferencesStore(),
             secrets: debug.isActive ? InMemorySecretStore() : KeychainSecretStore(),
             tursoSecrets: debug.isActive ? InMemorySecretStore() : KeychainSecretStore(service: "com.freya.app.turso", account: "auth-token"),
-            slackSecrets: debug.isActive ? InMemorySecretStore() : KeychainSecretStore(service: "com.freya.app.slack", account: "bot-token"),
             mcpSecrets: debug.isActive ? InMemorySecretStore() : KeychainSecretStore(service: "com.freya.app.mcp", account: "bearer-token")
         )
 
@@ -62,7 +63,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         externalAccess.groups = tools.groups
         let history = ChatHistorySession(store: db.history, chat: chat)
         let teleprompter = TeleprompterSession(settings: settings)
-        let (slack, slackShare) = makeSlack(settings: settings, debug: debug)
+        let (slack, slackShare) = makeSlack(settings: settings, debug: debug, tools: tools)
+        let stack = AutomationComposition.make(settings: settings, debug: debug, db: db, board: board, chat: chat, slack: slack,
+                                               client: client, tools: tools)
+        externalAccess.groups = tools.groups
         let conversation = makeConversation(settings: settings, chat: chat)
 
         // Adapters.
@@ -74,22 +78,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                                          panel: window,
                                          monitors: NSEventDismissalMonitor(),
                                          scheduler: TaskScheduler())
-        let settingsWindow = SettingsWindowController { onPaneChange in
-            AnyView(SettingsView(settings: settings,
-                                 catalog: client,
-                                 initialPane: SettingsPane(argument: debug.pane),
-                                 checkStorage: { [weak self, weak settings] in
-                                     guard let self, let settings, let store = self.workStore(settings: settings, debug: debug) else {
-                                         throw StorageSetupError.disabled
-                                     }
-                                     try await store.checkConnection()
-                                 },
-                                 onPaneChange: onPaneChange))
-        }
+        let settingsWindow = makeSettingsWindow(settings: settings, client: client, debug: debug, stack: stack)
 
-        let mainWindow = makeMainWindow(settings: settings, board: board, history: history, slack: slack, slackShare: slackShare,
-                                        settingsWindow: settingsWindow, interactor: interactor)
+        let mainWindow = makeMainWindow(settings: settings, board: board, history: history, stack: stack, slackShare: slackShare,
+                                        initialSection: debug.section ?? .tasks,
+                                        settingsWindow: settingsWindow, interactor: interactor, chat: chat)
         Task { @MainActor in (await board.load(), await history.reload()) }
+        stack.start()
 
         // Settings changes apply live.
         interactor.apply(settings.preferences)
@@ -114,11 +109,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         pushKeys.onChange = { pushToTalk.keyChanged(isDown: $0) }
         func applyPushKey(_ features: FeatureFlags) { pushKeys.key = features.dictation ? features.pushToTalk : .off }
         applyPushKey(settings.preferences.features)
-        settings.onChange = { [weak interactor, weak window, weak self] in
+        NSApp.appearance = settings.preferences.personalization.appearance.nsAppearance
+        settings.onChange = { [weak interactor, weak window, weak self, stack, tools, externalAccess, weak settings] in
+            if let settings { stack.applySettings(settings.preferences, registry: tools, groups: externalAccess, debug: debug.isActive) }
             self?.reconcileMCP(tools: tools, debug: debug)
             interactor?.apply($0)
             if let self { self.pushKeys.key = $0.features.dictation ? $0.features.pushToTalk : .off }
             window?.setHiddenFromCapture($0.features.hideFromScreenSharing)
+            NSApp.appearance = $0.personalization.appearance.nsAppearance
         }
 
         // Adapter input -> use case. Weak: the interactor already holds the window as a port.
@@ -139,8 +137,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         (self.window, self.interactor) = (window, interactor)
         self.settingsWindow = settingsWindow
         self.mainWindow = mainWindow
+        stack.notifications.onOpen = { [weak self] in self?.openNotificationRoute($0) }
         self.settings = settings
         reconcileMCP(tools: tools, debug: debug) // needs `self.settings`
+        stack.applySettings(settings.preferences, registry: tools, groups: externalAccess, debug: debug.isActive)
 
         runDebugScript(debug, interactor: interactor, chat: chat, teleprompter: teleprompter)
         // The main window is the entry point. Debug runs only open it with --debug-main.
@@ -220,31 +220,88 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
     }
 
-    private func makeSlack(settings: AppSettings, debug: DebugOptions) -> (any SlackPort, SlackShareSession) {
-        let slack: any SlackPort = debug.isActive ? InMemorySlack() : SlackWebAPIClient(settings: settings)
+    /// Slack goes through the tools of the Slack MCP server (one sign-in for reading and sending).
+    private func makeSlack(settings: AppSettings, debug: DebugOptions, tools: AIToolRegistry) -> (any SlackPort, SlackShareSession) {
+        let mcp = SlackMCPClient(tools: tools)
+        let slack: any SlackPort = debug.isActive ? InMemorySlack() : mcp
         let share = SlackShareSession(slack: slack,
                                       channel: { [weak settings] in settings?.preferences.slackChannel?.nilIfEmpty },
-                                      isEnabled: { [weak settings] in settings?.preferences.features.slack == true })
+                                      isEnabled: { debug.isActive || mcp.isAvailable })
         return (slack, share)
     }
 
-    private func makeMainWindow(settings: AppSettings, board: BoardSession, history: ChatHistorySession,
-                                slack: any SlackPort, slackShare: SlackShareSession,
-                                settingsWindow: SettingsWindowController, interactor: NotchInteractor) -> MainWindowController {
+    private func makeSettingsWindow(settings: AppSettings, client: OpenAICompatibleClient, debug: DebugOptions,
+                                    stack: AutomationStack) -> SettingsWindowController {
+        SettingsWindowController { onPaneChange in
+            AnyView(SettingsView(settings: settings,
+                                 catalog: client,
+                                 initialPane: SettingsPane(argument: debug.pane),
+                                 checkStorage: { [weak self, weak settings] in
+                                     guard let self, let settings, let store = self.workStore(settings: settings, debug: debug) else {
+                                         throw StorageSetupError.disabled
+                                     }
+                                     try await store.checkConnection()
+                                 },
+                                 onPaneChange: onPaneChange,
+                                 sendTestReminder: { [notifications = stack.notifications] in
+                                     Task { @MainActor in
+                                         guard await notifications.requestAuthorization() else { return }
+                                         await notifications.post(title: "Freya", body: "This is a test reminder.", identifier: "freya.test")
+                                     }
+                                 }))
+        }
+    }
+
+    private let navigation = MainNavigation()
+
+    /// A clicked notification goes where it came from: the notch chat, or a section of the main window.
+    private func openNotificationRoute(_ route: NotificationRoute) {
+        switch route {
+        case .none:
+            break
+        case .chat:
+            interactor?.selectMode(.chat)
+            interactor?.expand()
+        case .tasks, .automations:
+            navigation.requested = route == .tasks ? .tasks : .automations
+            mainWindow?.show()
+        }
+    }
+
+    // swiftlint:disable:next function_parameter_count
+    private func makeMainWindow(settings: AppSettings, board: BoardSession, history: ChatHistorySession, stack: AutomationStack,
+                                slackShare: SlackShareSession, initialSection: MainSection,
+                                settingsWindow: SettingsWindowController, interactor: NotchInteractor,
+                                chat: ChatSession) -> MainWindowController {
         let access = externalAccess
-        return MainWindowController { [settings, weak settingsWindow, weak interactor] in
+        let navigation = navigation
+        return MainWindowController { [settings, weak settingsWindow, weak interactor, weak chat] in
             AnyView(MainView(features: settings.preferences.features,
                              board: board,
                              history: history,
+                             automations: stack.automations,
+                             projects: stack.projects,
                              settings: settings,
                              externalAccess: access,
+                             mcpClient: stack.mcpClient,
+                             transfer: stack.transfer,
+                             calendarStatus: { stack.calendar.authorizationStatus() },
+                             requestCalendarAccess: { await stack.calendar.requestAccess() },
+                             initialSection: initialSection,
+                             navigation: navigation,
                              slackShare: slackShare,
                              onOpenSettings: { settingsWindow?.show() },
                              onOpenInNotch: {
                                  interactor?.selectMode(.chat)
                                  interactor?.expand()
                              },
-                             checkSlack: { try await slack.checkConnection() }))
+                             onContinueRun: { trace in
+                                 let outcome = trace.finalText ?? trace.error ?? ""
+                                 chat?.appendAssistantMessage("Ask me about the run of \"\(trace.title)\".\n\n\(outcome)",
+                                                              context: trace.chatContext())
+                                 interactor?.selectMode(.chat)
+                                 interactor?.expand()
+                             }))
         }
     }
 
@@ -262,11 +319,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let built: Stores
         if debug.isActive {
             built = Stores(work: InMemoryWorkStore(), board: InMemoryBoardStore(), history: InMemoryChatHistoryStore(),
-                           checklist: InMemoryChecklistStore())
+                           checklist: InMemoryChecklistStore(), automation: InMemoryAutomationStore(), project: InMemoryProjectStore())
         } else {
             let remote = url.flatMap { url in token.flatMap { $0.isEmpty ? nil : (url: url, authToken: $0) } }
             let libsql = LibsqlWorkStore(remote: remote)
-            built = Stores(work: libsql, board: libsql, history: libsql, checklist: libsql)
+            built = Stores(work: libsql, board: libsql, history: libsql, checklist: libsql, automation: libsql, project: libsql)
         }
         stores = built
         storesConfig = config

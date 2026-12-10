@@ -21,8 +21,8 @@ struct MainRail: View {
         .padding(.horizontal, 6)
         .frame(width: 76)
         .frame(maxHeight: .infinity)
-        .background(Color(red: 0.078, green: 0.078, blue: 0.086))
-        .overlay(alignment: .trailing) { Rectangle().fill(.white.opacity(0.04)).frame(width: 1) }
+        .background(Theme.rail)
+        .overlay(alignment: .trailing) { Rectangle().fill(Theme.subtle).frame(width: 1) }
     }
 }
 
@@ -65,6 +65,6 @@ private struct RailItem: View {
 
     private var background: Color {
         if isSelected { return .accentColor }
-        return isHovering ? .white.opacity(0.08) : .clear
+        return isHovering ? Theme.fill : .clear
     }
 }

@@ -10,6 +10,8 @@ final class OpenAICompatibleClient: AssistantPort, ModelCatalogPort {
 
     /// Most requests one reply may make when the model keeps asking for tools.
     static let maxToolRounds = 6
+    /// Unattended automations gather from several sources (Slack, git, calendar) before answering, so they get more.
+    static let maxAutomationToolRounds = 20
     static let toolLimitNotice = "\n\n(Stopped: too many tool calls in a row.)"
 
     init(settings: AppSettings, session: URLSession? = nil, tools: (any AIToolRunning)? = nil) {
@@ -40,7 +42,7 @@ final class OpenAICompatibleClient: AssistantPort, ModelCatalogPort {
                 do {
                     try await self.run(config: config, token: token,
                                        messages: OpenAIWire.wireMessages(from: history),
-                                       specs: specs, into: continuation)
+                                       specs: specs, runner: self.tools, into: continuation)
                     continuation.finish()
                 } catch {
                     continuation.finish(throwing: Self.map(error))
@@ -48,6 +50,31 @@ final class OpenAICompatibleClient: AssistantPort, ModelCatalogPort {
             }
             continuation.onTermination = { _ in task.cancel() }
         }
+    }
+
+    /// Runs one prompt unattended with an explicit tool set and returns the final text. Used by
+    /// automations: ignores the in-app `assistantEnabled` switch, never streams, and uses `system`
+    /// instead of the personal assistant instructions.
+    func run(prompt: String, system: String, tools: any AIToolRunning) async throws -> String {
+        var config = settings.assistantConfig
+        config.instructions = settings.preferences.personalization.applyingLanguage(to: system)
+        config.stream = false
+        let token = settings.token()
+        let specs = tools.tools
+        let (stream, continuation) = AsyncThrowingStream<String, Error>.makeStream()
+        do {
+            try await run(config: config, token: token, messages: [.user(prompt)],
+                          specs: specs, runner: tools, maxRounds: Self.maxAutomationToolRounds, into: continuation)
+            continuation.finish()
+        } catch {
+            continuation.finish()
+            throw Self.map(error)
+        }
+        var text = ""
+        for try await chunk in stream { text += chunk }
+        let result = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        if result.isEmpty { throw AssistantError.emptyReply }
+        return result
     }
 
     /// Tools are offered only when a runner exists, the setting is on and it has something to offer.
@@ -59,10 +86,11 @@ final class OpenAICompatibleClient: AssistantPort, ModelCatalogPort {
     /// The request loop. Without tools it is one request, as before. With tools: ask, run the calls the
     /// model made, ask again, up to `maxToolRounds` requests.
     private func run(config: AssistantRequestConfig, token: String?, messages: [OpenAIWire.WireMessage],
-                     specs: [AIToolSpec], into continuation: AsyncThrowingStream<String, Error>.Continuation) async throws {
+                     specs: [AIToolSpec], runner tools: (any AIToolRunning)?, maxRounds: Int = OpenAICompatibleClient.maxToolRounds,
+                     into continuation: AsyncThrowingStream<String, Error>.Continuation) async throws {
         var messages = messages
         var specs = specs
-        for round in 0..<(specs.isEmpty ? 1 : Self.maxToolRounds) {
+        for round in 0..<(specs.isEmpty ? 1 : maxRounds) {
             try Task.checkCancellation()
             let turn: OpenAIWire.Turn
             do {

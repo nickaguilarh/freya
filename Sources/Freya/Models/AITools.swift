@@ -56,6 +56,11 @@ final class AIToolRegistry: AIToolRunning {
         providers.append(provider)
     }
 
+    /// Removes a provider (used for dynamic ones, like an external MCP server that was switched off).
+    func unregister(id: String) {
+        providers.removeAll { $0.id == id }
+    }
+
     /// Ids and titles of the registered groups, for the settings screen.
     var groups: [(id: String, title: String)] { providers.map { ($0.id, $0.title) } }
 

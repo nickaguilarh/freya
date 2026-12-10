@@ -127,7 +127,7 @@ final class SlackShareSessionTests: XCTestCase {
         let slack = InMemorySlack()
         let s = session(slack, enabled: false)
         await s.shareBoardSummary(board: board(), columns: [], cards: [])
-        XCTAssertEqual(s.status, .failed("Turn on Slack in Integrations first."))
+        XCTAssertEqual(s.status, .failed("Connect the Slack MCP server in Integrations first."))
         XCTAssertTrue(slack.sent.isEmpty)
     }
 

@@ -101,6 +101,16 @@ final class ChatHistorySessionTests: XCTestCase {
         XCTAssertEqual(saved.map(\.text), ["hi", "one two", "again", "one two"])
     }
 
+    func testTheHiddenContextOfAnAutomationMessageSurvivesAReload() async throws {
+        chat.appendAssistantMessage("Daily draft", context: "Called slack_read_channel -> ok")
+        await history.waitForPendingWrites()
+        let id = try XCTUnwrap(history.currentID)
+        let saved = try await store.messages(conversationID: id)
+        XCTAssertEqual(saved.first?.context, "Called slack_read_channel -> ok")
+        let reopened = await history.messages(for: id)
+        XCTAssertEqual(reopened.first?.context, "Called slack_read_channel -> ok")
+    }
+
     func testErrorMessagesArePersisted() async throws {
         assistant.chunks = []
         await chat.send("hi")

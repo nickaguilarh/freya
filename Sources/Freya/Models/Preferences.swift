@@ -14,6 +14,10 @@ struct Preferences: Codable, Equatable {
     var slackChannel: String?
     /// AI tools: in-app tool calling and the optional external MCP server.
     var aiTools = AIToolsConfig()
+    /// Due-date reminders for cards.
+    var reminders = RemindersConfig()
+    /// External MCP servers Freya uses as a client (opt-in via `features.mcpClient`).
+    var mcpServers: [MCPServerConfig] = []
 
     init() {}
 
@@ -28,6 +32,8 @@ struct Preferences: Codable, Equatable {
         tursoURL = try? c.decodeIfPresent(String.self, forKey: .tursoURL)
         slackChannel = try? c.decodeIfPresent(String.self, forKey: .slackChannel)
         aiTools = c.value(.aiTools, AIToolsConfig())
+        reminders = c.value(.reminders, RemindersConfig())
+        mcpServers = c.value(.mcpServers, [])
     }
 
     /// The notch behavior these preferences ask for.
@@ -72,6 +78,27 @@ struct AIConfig: Codable, Equatable {
 
 struct Personalization: Codable, Equatable {
     enum DotColor: String, Codable, CaseIterable { case white, blue, green, purple, orange, pink }
+    /// Language the assistant answers in. `.auto` adds nothing: the model follows the user's language.
+    enum ResponseLanguage: String, Codable, CaseIterable {
+        case auto, english, spanish, portuguese, french, german, italian
+
+        var label: String {
+            switch self {
+            case .auto: "Automatic"
+            case .english: "English"
+            case .spanish: "Español"
+            case .portuguese: "Português"
+            case .french: "Français"
+            case .german: "Deutsch"
+            case .italian: "Italiano"
+            }
+        }
+
+        var englishName: String? {
+            self == .auto ? nil : String(describing: self).capitalized
+        }
+    }
+    enum Appearance: String, Codable, CaseIterable { case system, light, dark }
     enum TextSize: String, Codable, CaseIterable {
         case small, medium, large
         var points: CGFloat {
@@ -97,6 +124,8 @@ struct Personalization: Codable, Equatable {
         "You are Freya, a concise and helpful assistant that lives in the Mac's notch. Keep answers short."
 
     var assistantInstructions = Self.defaultInstructions
+    var appearance: Appearance = .system
+    var language: ResponseLanguage = .auto
     var dotColor: DotColor = .white
     var textSize: TextSize = .medium
     var panelSize: PanelSize = .standard
@@ -107,9 +136,19 @@ struct Personalization: Codable, Equatable {
 
     init() {}
 
+    /// The instructions with the language directive appended, as an addition to the system prompt.
+    func applyingLanguage(to instructions: String) -> String {
+        guard let name = language.englishName else { return instructions }
+        let directive = "Always reply in \(name), whatever language the user writes in, unless they explicitly ask for another one."
+        let base = instructions.trimmingCharacters(in: .whitespacesAndNewlines)
+        return base.isEmpty ? directive : base + "\n\n" + directive
+    }
+
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         assistantInstructions = c.value(.assistantInstructions, Self.defaultInstructions)
+        appearance = c.value(.appearance, Appearance.system)
+        language = c.value(.language, ResponseLanguage.auto)
         dotColor = c.value(.dotColor, DotColor.white)
         textSize = c.value(.textSize, TextSize.medium)
         panelSize = c.value(.panelSize, PanelSize.standard)
@@ -196,8 +235,14 @@ struct FeatureFlags: Codable, Equatable {
     var workStore = false
     /// Open the main window (board and chat history) on launch and when Freya is opened again.
     var mainWindow = true
-    /// Share cards and board summaries to Slack. Opt-in.
-    var slack = false
+    /// Scheduled and manual automations (and shortcuts). User-created, so nothing runs until one exists.
+    var automations = true
+    /// Automation results delivered to the chat carry how they were produced, so follow-up questions work.
+    var automationChatContext = true
+    /// Use external MCP servers as a client. Opt-in: stdio servers run local commands.
+    var mcpClient = false
+    /// Read and create calendar events (EventKit). Opt-in.
+    var calendar = false
 
     init() {}
 
@@ -222,7 +267,10 @@ struct FeatureFlags: Codable, Equatable {
         teleprompterReplies = c.value(.teleprompterReplies, .off)
         workStore = c.value(.workStore, false)
         mainWindow = c.value(.mainWindow, true)
-        slack = c.value(.slack, false)
+        automations = c.value(.automations, true)
+        automationChatContext = c.value(.automationChatContext, true)
+        mcpClient = c.value(.mcpClient, false)
+        calendar = c.value(.calendar, false)
     }
 }
 

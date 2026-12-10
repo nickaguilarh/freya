@@ -15,6 +15,17 @@ struct StoredMessage: Codable, Equatable, Identifiable, Sendable {
     var role: String
     var text: String
     var createdAt: Date
+    /// Hidden context sent to the model with this message (see `ChatMessage.context`).
+    var context: String?
+
+    init(id: UUID, conversationID: UUID, role: String, text: String, createdAt: Date, context: String? = nil) {
+        self.id = id
+        self.conversationID = conversationID
+        self.role = role
+        self.text = text
+        self.createdAt = createdAt
+        self.context = context
+    }
 }
 
 /// Port: persistence of chat history. Separate from `WorkStore` and `BoardStore`.

@@ -4,21 +4,26 @@ import SwiftUI
 struct IntegrationsView: View {
     let settings: AppSettings
     let externalAccess: ExternalAccessStatus
+    let mcpClient: MCPClientSession
+    let calendarStatus: () -> CalendarAccess
+    let requestCalendarAccess: () async -> Bool
     let share: SlackShareSession
-    /// Validates the Slack token and returns the workspace. Throws with a readable message on failure.
-    let checkConnection: () async throws -> SlackWorkspace
     /// Posts the selected board's summary to the configured channel.
     let onShareBoardSummary: () async -> Void
 
     init(settings: AppSettings,
          externalAccess: ExternalAccessStatus,
+         mcpClient: MCPClientSession,
+         calendarStatus: @escaping () -> CalendarAccess,
+         requestCalendarAccess: @escaping () async -> Bool,
          share: SlackShareSession,
-         checkConnection: @escaping () async throws -> SlackWorkspace,
          onShareBoardSummary: @escaping () async -> Void) {
         self.settings = settings
         self.externalAccess = externalAccess
+        self.mcpClient = mcpClient
+        self.calendarStatus = calendarStatus
+        self.requestCalendarAccess = requestCalendarAccess
         self.share = share
-        self.checkConnection = checkConnection
         self.onShareBoardSummary = onShareBoardSummary
     }
 
@@ -32,11 +37,9 @@ struct IntegrationsView: View {
 
             ScrollView {
                 VStack(spacing: 12) {
-                    SlackIntegrationCard(settings: settings,
-                                         share: share,
-                                         checkConnection: checkConnection,
-                                         onShareBoardSummary: onShareBoardSummary)
                     MCPIntegrationCard(settings: settings, status: externalAccess)
+                    MCPServersCard(settings: settings, session: mcpClient, share: share, onShareBoardSummary: onShareBoardSummary)
+                    CalendarIntegrationCard(settings: settings, status: calendarStatus, requestAccess: requestCalendarAccess)
                 }
                 .padding(.horizontal, 16)
                 .padding(.bottom, 16)

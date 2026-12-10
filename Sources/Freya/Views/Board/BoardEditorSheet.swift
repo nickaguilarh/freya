@@ -41,6 +41,7 @@ struct BoardEditorSheet: View {
                 if let id = session.selectedBoardID { Task { await session.deleteBoard(id: id) } }
                 dismiss()
             }
+            .keyboardShortcut(.defaultAction)
             Button("Cancel", role: .cancel) {}
         } message: {
             Text("\"\(session.selectedBoard?.title ?? "")\" and its \(session.total) tasks will be deleted.")

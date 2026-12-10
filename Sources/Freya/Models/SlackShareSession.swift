@@ -33,7 +33,7 @@ final class SlackShareSession {
 
     private func send(_ text: String) async {
         guard status != .sending else { return }
-        guard isEnabled() else { return status = .failed("Turn on Slack in Integrations first.") }
+        guard isEnabled() else { return status = .failed("Connect the Slack MCP server in Integrations first.") }
         let target = channel()?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
         guard !target.isEmpty else { return status = .failed("Set a Slack channel in Integrations first.") }
         status = .sending

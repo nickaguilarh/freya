@@ -152,7 +152,8 @@ final class ChatHistorySession {
     // MARK: - Mapping
 
     private static func stored(_ message: ChatMessage, id: UUID, in conversationID: UUID, at date: Date) -> StoredMessage {
-        StoredMessage(id: id, conversationID: conversationID, role: role(message.role), text: message.text, createdAt: date)
+        StoredMessage(id: id, conversationID: conversationID, role: role(message.role), text: message.text, createdAt: date,
+                      context: message.context)
     }
 
     private static func role(_ role: ChatMessage.Role) -> String {
@@ -171,7 +172,7 @@ final class ChatHistorySession {
         case "error": role = .error
         default: return nil
         }
-        return ChatMessage(role: role, text: stored.text)
+        return ChatMessage(role: role, text: stored.text, context: stored.context)
     }
 
     private static func describe(_ error: Error) -> String {

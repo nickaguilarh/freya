@@ -10,7 +10,7 @@ final class MainSectionTests: XCTestCase {
 
     func testOnlyTasksHasAPanel() {
         XCTAssertEqual(MainSection.allCases.filter(\.hasPanel), [.tasks])
-        XCTAssertEqual(MainSection.allCases, [.tasks, .history, .integrations])
+        XCTAssertEqual(MainSection.allCases, [.tasks, .history, .automations, .projects, .integrations])
     }
 
     func testIdsAreUnique() {

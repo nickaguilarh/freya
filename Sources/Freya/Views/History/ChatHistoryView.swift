@@ -19,6 +19,8 @@ struct ChatHistoryView: View {
 
     var body: some View {
         VStack(spacing: 0) {
+            actionBar
+            Divider()
             if let message = history.errorMessage { errorBanner(message) }
             HStack(spacing: 0) {
                 sidebar.frame(width: Style.listWidth)
@@ -26,7 +28,6 @@ struct ChatHistoryView: View {
                 detail.frame(maxWidth: .infinity, maxHeight: .infinity)
             }
         }
-        .toolbar { toolbar }
         .task { await history.reload() }
         .task(id: selection) { await loadPreview() }
         .onChange(of: history.conversations) { _, items in
@@ -36,10 +37,12 @@ struct ChatHistoryView: View {
         .alert("Rename conversation", isPresented: renameBinding) {
             TextField("Title", text: $renameText)
             Button("Rename") { commitRename() }
+                .keyboardShortcut(.defaultAction)
             Button("Cancel", role: .cancel) {}
         }
         .confirmationDialog("Delete this conversation?", isPresented: deleteBinding, titleVisibility: .visible) {
             Button("Delete", role: .destructive) { commitDelete() }
+                .keyboardShortcut(.defaultAction)
             Button("Cancel", role: .cancel) {}
         } message: {
             Text("The conversation and its messages are removed. This can't be undone.")
@@ -68,16 +71,20 @@ struct ChatHistoryView: View {
 
     // MARK: - Toolbar
 
-    @ToolbarContentBuilder
-    private var toolbar: some ToolbarContent {
-        ToolbarItemGroup {
+    /// In the view, not a window toolbar: a toolbar makes the title bar taller and moves the traffic lights
+    /// away from where every other section has them.
+    private var actionBar: some View {
+        HStack(spacing: 4) {
+            Text("Chat history").font(.title3.weight(.semibold))
+            Spacer()
             Button {
                 history.startNew()
                 onOpenInNotch()
             } label: {
                 Label("New chat", systemImage: "square.and.pencil")
             }
-            .help("Start a new chat in the notch")
+            .keyboardShortcut("n")
+            .help("Start a new chat in the notch (⌘N)")
 
             Button {
                 guard let id = selection else { return }
@@ -89,7 +96,8 @@ struct ChatHistoryView: View {
                 Label("Continue in notch", systemImage: "arrow.up.forward.app")
             }
             .disabled(selection == nil)
-            .help("Continue this conversation in the notch")
+            .keyboardShortcut(.return, modifiers: .command)
+            .help("Continue this conversation in the notch (⌘↩)")
 
             Button {
                 guard let selected else { return }
@@ -99,7 +107,8 @@ struct ChatHistoryView: View {
                 Label("Rename", systemImage: "pencil")
             }
             .disabled(selection == nil)
-            .help("Rename the conversation")
+            .keyboardShortcut("r")
+            .help("Rename the conversation (⌘R)")
 
             Button {
                 deleteTarget = selection
@@ -107,8 +116,11 @@ struct ChatHistoryView: View {
                 Label("Delete", systemImage: "trash")
             }
             .disabled(selection == nil)
-            .help("Delete the conversation")
+            .keyboardShortcut(.delete, modifiers: .command)
+            .help("Delete the conversation (⌘⌫)")
         }
+        .labelStyle(.iconOnly).buttonStyle(.borderless).controlSize(.large)
+        .padding(.horizontal, 24).padding(.top, 22).padding(.bottom, 12)
     }
 
     // MARK: - Sidebar
@@ -274,10 +286,13 @@ private struct HistoryMessageRow: View {
                 .frame(maxWidth: .infinity, alignment: .trailing)
                 .accessibilityLabel("You: \(message.text)")
         case .assistant:
-            Text(MarkdownText.attributed(message.text))
-                .textSelection(.enabled)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .accessibilityLabel("Freya: \(message.text)")
+            VStack(alignment: .leading, spacing: 6) {
+                Text(MarkdownText.attributed(message.text))
+                    .textSelection(.enabled)
+                    .accessibilityLabel("Freya: \(message.text)")
+                if let context = message.context, !context.isEmpty { contextView(context) }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
         case .error:
             Text(message.text)
                 .foregroundStyle(.red)
@@ -285,5 +300,85 @@ private struct HistoryMessageRow: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .accessibilityLabel("Error: \(message.text)")
         }
+    }
+    /// What the AI did to produce this answer, by section: instructions, tools, and each call.
+    private func contextView(_ context: String) -> some View {
+        DisclosureGroup {
+            RunContextView(context: context)
+        } label: {
+            Label("How this was produced", systemImage: "text.magnifyingglass").font(.caption).foregroundStyle(.secondary)
+        }
+        .accessibilityLabel("Context of this answer")
+    }
+}
+
+/// Reads the `## ` sections of a saved run context (see `AutomationRunTrace.chatContext`). A context saved in an
+/// older format has no sections and is shown as plain text.
+private struct RunContextView: View {
+    let context: String
+
+    private struct Section: Identifiable {
+        let id = UUID()
+        let title: String
+        let body: String
+    }
+
+    private var sections: [Section] {
+        let chunks = context.components(separatedBy: "\n## ")
+        guard chunks.count > 1 else { return [] }
+        return chunks.dropFirst().map { chunk in
+            let lines = chunk.split(separator: "\n", maxSplits: 1, omittingEmptySubsequences: false)
+            return Section(title: String(lines.first ?? ""), body: lines.count > 1 ? String(lines[1]).trimmingCharacters(in: .whitespacesAndNewlines) : "")
+        }
+    }
+
+    var body: some View {
+        let sections = sections
+        VStack(alignment: .leading, spacing: 10) {
+            if sections.isEmpty {
+                mono(context)
+            } else {
+                ForEach(sections) { section in
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(section.title).font(.caption.weight(.semibold)).foregroundStyle(.secondary)
+                        content(of: section)
+                    }
+                }
+            }
+        }
+        .padding(10)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(.quaternary, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+    }
+
+    @ViewBuilder
+    private func content(of section: Section) -> some View {
+        if section.title.hasPrefix("Instructions") || section.title.hasPrefix("Failure") {
+            Text(MarkdownText.attributed(section.body)).font(.callout).textSelection(.enabled).frame(maxWidth: .infinity, alignment: .leading)
+        } else if section.title.hasPrefix("Tool calls") {
+            ForEach(calls(in: section.body), id: \.self) { call in
+                Text(call).font(.system(size: 11, design: .monospaced)).textSelection(.enabled)
+                    .padding(6).frame(maxWidth: .infinity, alignment: .leading)
+                    .background(.background.opacity(0.5), in: RoundedRectangle(cornerRadius: 6, style: .continuous))
+            }
+        } else {
+            // Tool names: the long provider prefix is noise, keep what comes after `__`.
+            let names = section.body.split(separator: "\n").map { $0.components(separatedBy: "__").last ?? String($0) }
+            Text(names.joined(separator: "  ·  ")).font(.system(size: 11, design: .monospaced))
+                .foregroundStyle(.secondary).textSelection(.enabled).frame(maxWidth: .infinity, alignment: .leading)
+        }
+    }
+
+    /// One block per call: a line `N. name` followed by its indented args and result.
+    private func calls(in body: String) -> [String] {
+        var result: [String] = []
+        for line in body.split(separator: "\n", omittingEmptySubsequences: false) {
+            if line.first?.isNumber == true { result.append(String(line)) } else if !result.isEmpty { result[result.count - 1] += "\n" + line }
+        }
+        return result
+    }
+
+    private func mono(_ text: String) -> some View {
+        Text(text).font(.system(size: 11, design: .monospaced)).textSelection(.enabled).frame(maxWidth: .infinity, alignment: .leading)
     }
 }

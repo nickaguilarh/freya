@@ -29,6 +29,8 @@ final class BoardSession {
     @ObservationIgnored private let makeID: () -> UUID
     @ObservationIgnored let calendar: Calendar
     @ObservationIgnored private var loading: Task<Void, Never>?
+    /// Called after cards or columns change (add, edit, delete, move, load). Lets the reminders re-plan.
+    @ObservationIgnored var onCardsChanged: (() -> Void)?
 
     init(store: any BoardStore, checklist: (any ChecklistStore)? = nil, now: @escaping () -> Date = Date.init, makeID: @escaping () -> UUID = UUID.init,
          calendar: Calendar = .current) {
@@ -108,6 +110,7 @@ final class BoardSession {
             createdAt: date, updatedAt: date
         )
         allCards.append(card)
+        onCardsChanged?()
         await persist { try await $0.save(card) }
     }
 
@@ -123,12 +126,14 @@ final class BoardSession {
         updated.createdAt = allCards[index].createdAt
         updated.updatedAt = now()
         allCards[index] = updated
+        onCardsChanged?()
         await persist { try await $0.save(updated) }
     }
 
     func deleteCard(id: UUID) async {
         guard let card = allCards.first(where: { $0.id == id }) else { return }
         allCards.removeAll { $0.id == id }
+        onCardsChanged?()
         allChecklistItems.removeAll { $0.cardID == id }
         let changed = reindex(column: card.columnID)
         let checklist = checklist
@@ -170,6 +175,7 @@ final class BoardSession {
         for item in changed {
             if let index = allCards.firstIndex(where: { $0.id == item.id }) { allCards[index] = item }
         }
+        onCardsChanged?()
         await persist { store in
             for item in changed { try await store.save(item) }
         }
@@ -349,6 +355,7 @@ final class BoardSession {
             allCards.removeAll { $0.columnID == id }
         }
         allColumns.removeAll { $0.id == id }
+        onCardsChanged?()
         var changedColumns: [BoardColumn] = []
         for (position, item) in columns(of: column.boardID).enumerated() where item.position != position {
             guard let index = allColumns.firstIndex(where: { $0.id == item.id }) else { continue }
@@ -454,6 +461,7 @@ final class BoardSession {
         allChecklistItems.removeAll { goneCards.contains($0.cardID) }
         allCards.removeAll { gone.contains($0.columnID) }
         allColumns.removeAll { doomed.contains($0.boardID) }
+        onCardsChanged?()
         boards.removeAll { doomed.contains($0.id) }
         if let selected = selectedBoardID, doomed.contains(selected) {
             if let parent = board.parentID, boards.contains(where: { $0.id == parent }) {
@@ -611,6 +619,7 @@ final class BoardSession {
         sortBoardsAsTree()
         allColumns = newColumns
         allCards = newCards
+        onCardsChanged?()
         if selectedBoardID == nil || !boards.contains(where: { $0.id == selectedBoardID }) {
             selectedBoardID = boards.first?.id
         }
@@ -620,6 +629,7 @@ final class BoardSession {
         guard let index = allColumns.firstIndex(where: { $0.id == id }) else { return }
         change(&allColumns[index])
         allColumns[index].updatedAt = now()
+        onCardsChanged?()
         let column = allColumns[index]
         await persist { try await $0.save(column) }
     }

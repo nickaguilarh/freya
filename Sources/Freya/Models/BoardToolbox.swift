@@ -1,4 +1,4 @@
-// swiftlint:disable file_length line_length
+// swiftlint:disable file_length line_length type_body_length
 import Foundation
 
 /// The board tools of the AI and of the MCP server. Everything goes through `BoardSession`'s use
@@ -11,6 +11,7 @@ final class BoardToolbox: AIToolProvider {
     let title = "Board"
     static let searchLimit = 50
     static let cardLimit = 200
+    static let exportLimit = 60_000
     static let maxPriority = 3
 
     let tools: [AIToolSpec]
@@ -69,6 +70,7 @@ final class BoardToolbox: AIToolProvider {
         case "add_checklist_item": return try await addChecklistItem(args)
         case "toggle_checklist_item": return try await toggleChecklistItem(args)
         case "delete_checklist_item": return try await deleteChecklistItem(args)
+        case "export_markdown": return try exportMarkdown(args)
         default: throw ToolError("Unknown tool '\(name)'.")
         }
     }
@@ -588,6 +590,21 @@ private struct Args {
     }
 }
 
+// MARK: - Export
+
+private extension BoardToolbox {
+    private func exportMarkdown(_ args: Args) throws -> [String: Any] {
+        let target = try resolveBoard(args.optionalUUID("board_id"))
+        let snapshot = BoardExportSnapshot(session: board, rootID: target.id)
+        var text = BoardExporter.markdown(snapshot) ?? ""
+        let truncated = text.count > Self.exportLimit
+        if truncated { text = String(text.prefix(Self.exportLimit)) }
+        var result: [String: Any] = ["board_id": target.id.uuidString, "markdown": text]
+        if truncated { result["note"] = "Truncated to the first \(Self.exportLimit) characters. Use board_get_board or board_search_cards for the rest." }
+        return result
+    }
+}
+
 // MARK: - Specs
 
 private extension BoardToolbox {
@@ -607,6 +624,8 @@ private extension BoardToolbox {
         return [
             spec("list_boards", "List all boards with their ids, parent_id, path (e.g. 'IDBi › id-backend') and depth, and which one is selected.", [:], [], readOnly: true),
             spec("get_board", "Get a board with its columns and cards. Use it to learn column and card ids.",
+                 board, [], readOnly: true),
+            spec("export_markdown", "Export a board and its sub-boards as Markdown (columns, cards with priority, due date, labels, notes and checklists). Read-only; handy to read or summarise a whole board.",
                  board, [], readOnly: true),
             spec("search_cards", "Search cards by words in title, notes or labels (max \(searchLimit) results).",
                  board.merging(["query": prop("string", "Words to look for; all must match. Empty matches every card.")]) { $1 },
@@ -662,4 +681,4 @@ private extension BoardToolbox {
     }
 }
 
-// swiftlint:enable file_length line_length
+// swiftlint:enable file_length line_length type_body_length
