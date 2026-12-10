@@ -16,7 +16,7 @@ final class OpenAIRecognizer: SpeechRecognizing {
 
     // Loudness thresholds (dBFS) and timings.
     private let speechLevel: Float = -38
-    private let silenceAfterSpeech: TimeInterval = 1.5
+    private var silenceAfterSpeech: TimeInterval { settings.preferences.features.dictationPause }
     private let noSpeechTimeout: TimeInterval = 8
     private let maxDuration: TimeInterval = 60
 

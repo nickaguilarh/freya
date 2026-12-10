@@ -179,3 +179,24 @@ final class ChatHistorySession {
         (error as? LocalizedError)?.errorDescription ?? "Couldn't reach the chat history."
     }
 }
+
+/// Plain-text export of one conversation (Markdown), including how each answer was produced when it is saved.
+enum ChatExport {
+    static func markdown(title: String, messages: [ChatMessage]) -> String {
+        var parts = ["# \(title)"]
+        for message in messages {
+            let who: String
+            switch message.role {
+            case .user: who = "User"
+            case .assistant: who = "Assistant"
+            case .error: who = "Error"
+            }
+            var block = "## \(who)\n\n\(message.text)"
+            if let context = message.context, !context.isEmpty {
+                block += "\n\n<details><summary>How it was produced</summary>\n\n```\n\(context)\n```\n\n</details>"
+            }
+            parts.append(block)
+        }
+        return parts.joined(separator: "\n\n") + "\n"
+    }
+}

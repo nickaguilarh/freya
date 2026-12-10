@@ -12,6 +12,11 @@ struct AssistantRequestConfig: Equatable {
     /// OpenAI's model list also holds embeddings, speech and image models; hide those.
     /// Compatible servers list only what they serve, so those are shown as they come.
     var onlyChatModels = false
+    /// OpenAI itself is reached through the Responses API (tools and reasoning together); compatible servers
+    /// only speak Chat Completions.
+    var useResponses = false
+    /// Chosen in Settings for reasoning models; nil sends nothing.
+    var reasoningEffort: String?
 }
 
 /// Observable settings shared by the views, the notch and the AI client.
@@ -132,6 +137,8 @@ final class AppSettings {
                                instructions: preferences.personalization.applyingLanguage(to: preferences.personalization.assistantInstructions),
                                stream: preferences.features.streamReplies,
                                requiresToken: preferences.ai.provider == .openAI,
-                               onlyChatModels: preferences.ai.provider == .openAI)
+                               onlyChatModels: preferences.ai.provider == .openAI,
+                               useResponses: preferences.ai.provider == .openAI,
+                               reasoningEffort: preferences.ai.effectiveReasoningEffort)
     }
 }

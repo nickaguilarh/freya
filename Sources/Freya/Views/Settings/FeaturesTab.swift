@@ -25,6 +25,7 @@ struct FeaturesTab: View {
             Section("Chat") {
                 flag("Focus the prompt on open", "Start typing as soon as the notch expands.", \.features.autoFocusInput)
                 flag("Remember automation runs", "When an automation delivers to the chat, keep how it got its answer (instructions and tool calls) so you can ask follow-up questions.", \.features.automationChatContext)
+                flag("Chat memory", "Lets the assistant look in your saved chats when the answer is not in the conversation. Read-only.", \.features.chatMemory)
                 flag("Stream replies", "Show the reply as it arrives instead of all at once.", \.features.streamReplies)
             }
         }

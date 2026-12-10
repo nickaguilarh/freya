@@ -49,7 +49,7 @@ final class LibsqlAutomationTests: XCTestCase {
         let connection = try Database(path.path).connect()
         var version = -1
         for row in try connection.query("PRAGMA user_version") { version = try row.getInt(0) }
-        XCTAssertEqual(version, 9)
+        XCTAssertEqual(version, 10)
         var tables: [String] = []
         for row in try connection.query("SELECT name FROM sqlite_master WHERE type = 'table'") { tables.append(try row.getString(0)) }
         XCTAssertTrue(tables.contains("automations") && tables.contains("projects"), "got \(tables)")

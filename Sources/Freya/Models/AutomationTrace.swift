@@ -73,6 +73,19 @@ struct AutomationRunTrace: Equatable, Sendable {
         return text.count > limit ? String(text.prefix(limit)) + "…" : text
     }
 
+    /// The tool calls of a normal chat reply, in the same `## ` sections the history view renders.
+    static func toolCallsContext(_ steps: [Step], note: String? = nil, limit: Int = 80_000) -> String? {
+        guard !steps.isEmpty || note != nil else { return nil }
+        let calls = steps.enumerated().map { index, step -> String in
+            let flag = step.isError ? " [error]" : ""
+            return "\(index + 1). \(step.name)\(flag)\n   args: \(clip(step.argumentsJSON, 2_000))\n   result: \(clip(step.result, 8_000))"
+        }
+        var text = "Tools the assistant used for this reply (not shown to the user)."
+        if let note { text += "\n\n## Notes\n\(note)" }
+        text += "\n\n## Tool calls (\(steps.count))\n" + (steps.isEmpty ? "None." : calls.joined(separator: "\n"))
+        return text.count > limit ? String(text.prefix(limit)) + "…" : text
+    }
+
     static func policyName(_ policy: ToolPolicy) -> String {
         switch policy {
         case .readOnly: "read-only"

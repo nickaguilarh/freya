@@ -47,11 +47,13 @@ private final class FakeTools: AIToolRunning {
 
 @MainActor
 final class OpenAIToolLoopTests: XCTestCase {
-    private func makeClient(tools: FakeTools?, stream: Bool, assistantEnabled: Bool = true) -> OpenAICompatibleClient {
+    private func makeClient(tools: FakeTools?, stream: Bool, assistantEnabled: Bool = true,
+                            provider: AIConfig.Provider = .compatible) -> OpenAICompatibleClient {
         let settings = AppSettings(store: InMemoryPreferencesStore(), secrets: InMemorySecretStore(token: "sk-test"))
         settings.update {
             $0.features.streamReplies = stream
             $0.aiTools.assistantEnabled = assistantEnabled
+            $0.ai.provider = provider
         }
         let configuration = URLSessionConfiguration.ephemeral
         configuration.protocolClasses = [StubProtocol.self]
@@ -136,9 +138,112 @@ final class OpenAIToolLoopTests: XCTestCase {
             .init(body: #"{"choices":[{"message":{"content":"plain"}}]}"#)
         ]
         let text = try await collect(client)
-        XCTAssertEqual(text, "plain")
+        XCTAssertEqual(text, "plain" + OpenAICompatibleClient.noToolsNotice)
+        let context = client.takeToolContext()
+        XCTAssertTrue(context?.contains("tools not supported") == true)
+        XCTAssertTrue(context?.contains("## Notes") == true)
         XCTAssertNotNil(StubProtocol.bodies[0]["tools"])
         XCTAssertNil(StubProtocol.bodies[1]["tools"])
+    }
+
+    func testReasoningModelsRetryWithToolsAndNoReasoning() async throws {
+        let client = makeClient(tools: FakeTools(), stream: false)
+        StubProtocol.replies = [
+            .init(status: 400, body: #"{"error":{"message":"Function tools with reasoning_effort are not supported for x"}}"#),
+            .init(body: #"{"choices":[{"message":{"content":"with tools"}}]}"#),
+            .init(body: #"{"choices":[{"message":{"content":"again"}}]}"#)
+        ]
+        let first = try await collect(client)
+        XCTAssertEqual(first, "with tools")
+        XCTAssertNil(StubProtocol.bodies[0]["reasoning_effort"])
+        XCTAssertNotNil(StubProtocol.bodies[1]["tools"])
+        XCTAssertEqual(StubProtocol.bodies[1]["reasoning_effort"] as? String, "none")
+        XCTAssertNil(client.takeToolContext())
+        _ = try await collect(client)
+        XCTAssertEqual(StubProtocol.bodies[2]["reasoning_effort"] as? String, "none")
+    }
+
+    // MARK: Responses API (OpenAI itself)
+
+    private let responsesToolCall = #"{"status":"completed","output":["#
+        + #"{"id":"rs_1","type":"reasoning","summary":[],"encrypted_content":"enc"},"#
+        + #"{"id":"fc_1","type":"function_call","call_id":"call_1","name":"echo","arguments":"{\"a\":1}"}]}"#
+    private let responsesAnswer = #"{"status":"completed","output":[{"id":"msg_1","type":"message","role":"assistant","#
+        + #""content":[{"type":"output_text","text":"done"}]}]}"#
+
+    func testOpenAIUsesTheResponsesAPIAndReplaysTheOutputItems() async throws {
+        let tools = FakeTools()
+        let client = makeClient(tools: tools, stream: false, provider: .openAI)
+        StubProtocol.replies = [.init(body: responsesToolCall), .init(body: responsesAnswer)]
+        let text = try await collect(client)
+        XCTAssertEqual(text, "done")
+        XCTAssertEqual(tools.calls.count, 1)
+        XCTAssertEqual(tools.calls[0].0, "echo")
+
+        let first = StubProtocol.bodies[0]
+        XCTAssertNotNil(first["input"])
+        XCTAssertNil(first["messages"])
+        XCTAssertEqual(first["store"] as? Bool, false)
+        XCTAssertNil(first["reasoning_effort"])
+        let tool = try XCTUnwrap((first["tools"] as? [[String: Any]])?.first)
+        XCTAssertEqual(tool["name"] as? String, "echo")
+        XCTAssertEqual(tool["strict"] as? Bool, false)
+        XCTAssertNil(tool["function"])
+
+        // The second request: the model's own items come back verbatim (reasoning included), then the result.
+        let input = try XCTUnwrap(StubProtocol.bodies[1]["input"] as? [[String: Any]])
+        XCTAssertEqual(input.map { $0["type"] as? String ?? ($0["role"] as? String ?? "") }, ["user", "reasoning", "function_call", "function_call_output"])
+        XCTAssertEqual(input[1]["encrypted_content"] as? String, "enc")
+        XCTAssertEqual(input[2]["call_id"] as? String, "call_1")
+        XCTAssertEqual(input[3]["call_id"] as? String, "call_1")
+        XCTAssertEqual(input[3]["output"] as? String, "pong")
+    }
+
+    func testResponsesStreamingYieldsTextAndFinishesWithTheToolCalls() async throws {
+        let tools = FakeTools()
+        let client = makeClient(tools: tools, stream: true, provider: .openAI)
+        let call = #"{"type":"response.completed","response":\#(responsesToolCall)}"#
+        let answer = #"{"type":"response.completed","response":\#(responsesAnswer)}"#
+        StubProtocol.replies = [
+            .init(body: sse([#"{"type":"response.created"}"#, call])),
+            .init(body: sse([#"{"type":"response.output_text.delta","delta":"do"}"#, #"{"type":"response.output_text.delta","delta":"ne"}"#, answer]))
+        ]
+        let text = try await collect(client)
+        XCTAssertEqual(text, "done")
+        XCTAssertEqual(tools.calls.count, 1)
+    }
+
+    func testAFailureAfterToolResultsShowsTheServerText() async {
+        let client = makeClient(tools: FakeTools(), stream: false, provider: .openAI)
+        StubProtocol.replies = [.init(body: responsesToolCall),
+                                .init(status: 400, body: #"{"error":{"message":"reasoning item missing"}}"#)]
+        do {
+            _ = try await collect(client)
+            XCTFail("expected an error")
+        } catch {
+            XCTAssertTrue(error.localizedDescription.contains("reasoning item missing"))
+        }
+        XCTAssertEqual(StubProtocol.bodies.count, 2) // no silent fallback after the tool round
+    }
+
+    func testResponsesRefusalOnTheFirstRequestFallsBackAndSaysSo() async throws {
+        let client = makeClient(tools: FakeTools(), stream: false, provider: .openAI)
+        StubProtocol.replies = [.init(status: 404, body: #"{"error":{"message":"no such route"}}"#),
+                                .init(body: #"{"choices":[{"message":{"content":"plain"}}]}"#)]
+        let text = try await collect(client)
+        XCTAssertEqual(text, "plain")
+        let context = client.takeToolContext()
+        XCTAssertTrue(context?.contains("no such route") == true)
+        XCTAssertTrue(context?.contains("## Notes") == true)
+        XCTAssertNotNil(StubProtocol.bodies[1]["messages"])
+    }
+
+    func testCompatibleServersStayOnChatCompletions() async throws {
+        let client = makeClient(tools: FakeTools(), stream: false)
+        StubProtocol.replies = [.init(body: #"{"choices":[{"message":{"content":"hi"}}]}"#)]
+        _ = try await collect(client)
+        XCTAssertNotNil(StubProtocol.bodies[0]["messages"])
+        XCTAssertNil(StubProtocol.bodies[0]["input"])
     }
 
     func testOtherHTTPErrorsStillFail() async {
@@ -150,5 +255,29 @@ final class OpenAIToolLoopTests: XCTestCase {
         } catch {
             XCTAssertEqual(StubProtocol.bodies.count, 1)
         }
+    }
+}
+
+final class ReasoningEffortSettingTests: XCTestCase {
+    func testOnlyReasoningModelsOnOpenAISendALevel() {
+        var ai = AIConfig()
+        ai.model = "gpt-5.6-luna"
+        XCTAssertNil(ai.effectiveReasoningEffort) // automatic
+        ai.reasoningEffort = .low
+        XCTAssertEqual(ai.effectiveReasoningEffort, "low")
+        ai.model = "gpt-4o-mini"
+        XCTAssertNil(ai.effectiveReasoningEffort)
+        ai.model = "o3-mini"
+        XCTAssertEqual(ai.effectiveReasoningEffort, "low")
+        ai.provider = .compatible
+        XCTAssertNil(ai.effectiveReasoningEffort)
+    }
+
+    func testResponsesRequestCarriesTheLevel() throws {
+        let config = AssistantRequestConfig(baseURL: "https://api.openai.com/v1", model: "gpt-5", instructions: "", stream: false,
+                                            requiresToken: true, useResponses: true, reasoningEffort: "high")
+        let request = try OpenAIWire.makeResponsesRequest(config: config, token: "t", messages: [.user("hi")], tools: [])
+        let body = try XCTUnwrap(JSONSerialization.jsonObject(with: XCTUnwrap(request.httpBody)) as? [String: Any])
+        XCTAssertEqual((body["reasoning"] as? [String: String])?["effort"], "high")
     }
 }

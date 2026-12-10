@@ -20,6 +20,9 @@ struct BoardCardView: View {
     /// Columns of the board, for "Move to".
     let columns: [BoardColumn]
     let actions: BoardCardActions
+    /// The next checklist item to do; ticking it right on the card marks it done.
+    var nextItem: ChecklistItem?
+    var onToggleItem: (UUID) -> Void = { _ in }
 
     @State private var isHovering = false
 
@@ -38,6 +41,8 @@ struct BoardCardView: View {
                 .fixedSize(horizontal: false, vertical: true)
 
             if showsProgress { progressRow }
+
+            if let nextItem, !isDone { nextItemRow(nextItem) }
 
             if hasMeta { meta }
 
@@ -113,6 +118,26 @@ struct BoardCardView: View {
             BoardProgressBar(value: shownProgress, tint: complete ? .green : .orange)
         }
         .accessibilityHidden(true)
+    }
+
+    /// A checkbox and the text of the next item still to do. Its own button, so ticking never opens the editor.
+    private func nextItemRow(_ item: ChecklistItem) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: 7) {
+            Button { onToggleItem(item.id) } label: {
+                Image(systemName: "circle")
+                    .font(.system(size: 14))
+                    .foregroundStyle(.secondary)
+                    .frame(width: 20, height: 20).contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .help("Mark as done")
+            .accessibilityLabel("Mark \(item.text) as done")
+            Text(item.text)
+                .font(.caption)
+                .foregroundStyle(.secondary)
+                .lineLimit(2)
+                .frame(maxWidth: .infinity, alignment: .leading)
+        }
     }
 
     private func dueChip(_ due: Date) -> some View {

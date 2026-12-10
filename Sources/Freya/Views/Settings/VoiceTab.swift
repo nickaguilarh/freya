@@ -19,6 +19,14 @@ struct VoiceTab: View {
                     Text("Apple (on this Mac)").tag(VoiceEngine.apple)
                 }
                 .disabled(!settings.preferences.features.dictation)
+                LabeledContent("Pause before sending") {
+                    HStack {
+                        Slider(value: settings.binding(\.features.dictationPause), in: 1...6, step: 0.5)
+                            .frame(width: 160)
+                        Text("\(settings.preferences.features.dictationPause, specifier: "%.1f") s").monospacedDigit()
+                    }
+                }
+                .disabled(!settings.preferences.features.dictation)
                 if settings.preferences.features.voiceEngine == .openAI {
                     Picker("OpenAI voice", selection: settings.binding(\.features.openAIVoice)) {
                         ForEach(["alloy", "echo", "fable", "onyx", "nova", "shimmer"], id: \.self) { Text($0.capitalized).tag($0) }
