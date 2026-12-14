@@ -140,4 +140,23 @@ final class BoardChecklistTests: XCTestCase {
         let stored = try await checklist.checklistItems()
         XCTAssertEqual(stored.map(\.cardID), [keptCard])
     }
+
+    func testFirstTickMovesCardFromFirstColumnToNext() async {
+        let (session, card) = await make()
+        await session.addChecklistItem(text: "a", to: card)
+        await session.addChecklistItem(text: "b", to: card)
+        await session.toggleChecklistItem(id: session.checklist(for: card)[0].id)
+        let columns = session.columns
+        XCTAssertEqual(session.allCards.first { $0.id == card }?.columnID, columns[1].id)
+    }
+
+    func testAllItemsDoneMovesCardToDoneColumn() async {
+        let (session, card) = await make()
+        await session.addChecklistItem(text: "a", to: card)
+        await session.addChecklistItem(text: "b", to: card)
+        for item in session.checklist(for: card) { await session.toggleChecklistItem(id: item.id) }
+        let done = session.columns.first(where: \.isDone)
+        XCTAssertNotNil(done)
+        XCTAssertEqual(session.allCards.first { $0.id == card }?.columnID, done?.id)
+    }
 }

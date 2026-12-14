@@ -45,9 +45,12 @@ final class OpenAIWireTests: XCTestCase {
     }
 
     func testBuildsASpeechRequest() throws {
-        let request = try OpenAIWire.makeSpeechRequest(config: config(), token: "sk-test", text: "hi", model: "tts-1", voice: "nova")
+        let request = try OpenAIWire.makeSpeechRequest(config: config(), token: "sk-test", text: "hi", model: "gpt-4o-mini-tts", voice: "nova",
+                                                       instructions: "warm, natural conversational pace")
         XCTAssertEqual(request.url?.absoluteString, "https://api.openai.com/v1/audio/speech")
         let json = try body(request)
+        XCTAssertEqual(json["model"] as? String, "gpt-4o-mini-tts")
+        XCTAssertEqual(json["instructions"] as? String, "warm, natural conversational pace")
         XCTAssertEqual(json["voice"] as? String, "nova")
         XCTAssertEqual(json["input"] as? String, "hi")
     }

@@ -7,8 +7,10 @@ import NaturalLanguage
 final class AppleSpeechSynthesizer: NSObject, SpeechSynthesizing, AVSpeechSynthesizerDelegate {
     private let synthesizer = AVSpeechSynthesizer()
     private var onFinished: (() -> Void)?
+    private let tuning: () -> VoiceTuning
 
-    override init() {
+    init(tuning: @escaping () -> VoiceTuning = { VoiceTuning() }) {
+        self.tuning = tuning
         super.init()
         synthesizer.delegate = self
     }
@@ -21,8 +23,26 @@ final class AppleSpeechSynthesizer: NSObject, SpeechSynthesizing, AVSpeechSynthe
         let utterance = AVSpeechUtterance(string: text)
         let code = language.flatMap { $0.isEmpty ? nil : $0 }
             ?? NLLanguageRecognizer.dominantLanguage(for: text)?.rawValue
-        if let code { utterance.voice = AVSpeechSynthesisVoice(language: code) }
+        if let code { utterance.voice = Self.bestVoice(for: code) }
+        let tuned = tuning()
+        utterance.rate = min(max(AVSpeechUtteranceDefaultSpeechRate * Float(tuned.speed), AVSpeechUtteranceMinimumSpeechRate),
+                             AVSpeechUtteranceMaximumSpeechRate)
+        utterance.pitchMultiplier = tuned.pitchMultiplier
         synthesizer.speak(utterance)
+    }
+
+    /// The installed female voice of the highest quality for the language, or the system default for it.
+    static func bestVoice(for language: String) -> AVSpeechSynthesisVoice? {
+        let base = language.split(separator: "-").first.map(String.init)?.lowercased() ?? language.lowercased()
+        let sameLanguage = AVSpeechSynthesisVoice.speechVoices().filter {
+            $0.language.lowercased().hasPrefix(base)
+        }
+        // Prefer the exact locale (es-MX over es-ES) when it has a voice, then the best quality.
+        let exact = sameLanguage.filter { $0.language.caseInsensitiveCompare(language) == .orderedSame }
+        let pool = exact.isEmpty ? sameLanguage : exact
+        let female = pool.filter { $0.gender == .female }
+        return (female.isEmpty ? pool : female).max { $0.quality.rawValue < $1.quality.rawValue }
+            ?? AVSpeechSynthesisVoice(language: language)
     }
 
     func stop() {

@@ -21,12 +21,16 @@ final class OpenAISynthesizer: NSObject, SpeechSynthesizing, AVAudioPlayerDelega
         self.onFinished = onFinished
         let config = settings.assistantConfig
         let token = settings.token()
-        let voice = settings.preferences.features.openAIVoice
+        let features = settings.preferences.features
+        let voice = features.openAIVoice
+        let speed = features.voiceTuning.speed
+        let style = features.openAIStyle.trimmingCharacters(in: .whitespacesAndNewlines)
 
         request = Task { [weak self, session] in
             do {
                 let request = try OpenAIWire.makeSpeechRequest(config: config, token: token,
-                                                               text: String(text.prefix(4000)), model: "tts-1", voice: voice)
+                                                               text: String(text.prefix(4000)), model: "gpt-4o-mini-tts", voice: voice,
+                                                               instructions: style.isEmpty ? "Speak in a warm, natural conversational pace." : style)
                 let (data, response) = try await OpenAICompatibleClient.dataWithRetry(session, request)
                 guard (response as? HTTPURLResponse).map({ (200..<300).contains($0.statusCode) }) ?? false else {
                     throw AssistantError.badResponse
@@ -34,6 +38,8 @@ final class OpenAISynthesizer: NSObject, SpeechSynthesizing, AVAudioPlayerDelega
                 guard let self, !Task.isCancelled else { return }
                 let player = try AVAudioPlayer(data: data)
                 player.delegate = self
+                player.enableRate = true // the speech endpoint has no speed for gpt-4o-mini-tts, so it is applied on playback
+                player.rate = Float(speed)
                 self.player = player
                 player.play()
             } catch {

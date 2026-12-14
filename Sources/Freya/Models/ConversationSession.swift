@@ -31,20 +31,30 @@ final class ConversationSession {
     @ObservationIgnored private let speaker: SpeechSynthesizing
     @ObservationIgnored private let speaksReplies: () -> Bool
     @ObservationIgnored private let language: () -> String?
+    @ObservationIgnored private let activity: VoiceActivityDetecting
+    @ObservationIgnored private let bargeIn: () -> Bool
     /// Ignores callbacks that belong to a conversation that was stopped.
     @ObservationIgnored private var generation = 0
     @ObservationIgnored private var continuous = true
     /// Consecutive recognizer failures; a successful phrase resets it.
     @ObservationIgnored private var failures = 0
     private static let maxFailures = 2
+    /// Hidden note sent with every spoken prompt so the reply sounds like conversation.
+    static let voiceNote = "Conversación por voz: responde en 1–3 frases cortas, habladas, sin markdown, listas ni código, salvo que se pida detalle."
+
+    /// While Freya speaks, talking over her cuts the audio (continuous conversations only, not push-to-talk).
+    var canBargeIn: Bool { continuous && bargeIn() }
 
     init(dictation: DictationSession, chat: ChatSession, speaker: SpeechSynthesizing,
-         speaksReplies: @escaping () -> Bool, language: @escaping () -> String?) {
+         speaksReplies: @escaping () -> Bool, language: @escaping () -> String?,
+         activity: VoiceActivityDetecting, bargeIn: @escaping () -> Bool) {
         self.dictation = dictation
         self.chat = chat
         self.speaker = speaker
         self.speaksReplies = speaksReplies
         self.language = language
+        self.activity = activity
+        self.bargeIn = bargeIn
 
         dictation.onFinished = { [weak self] text in self?.heard(text) }
         dictation.onSilent = { [weak self] in self?.stop() }
@@ -77,8 +87,17 @@ final class ConversationSession {
         guard isActive else { return }
         generation += 1
         phase = .idle
+        activity.stop()
         dictation.cancel()
         speaker.stop()
+    }
+
+    /// Cuts only the audio of the reply being spoken and goes back to listening (or ends a push-to-talk turn).
+    func skipSpeech() {
+        guard phase == .speaking else { return }
+        activity.stop()
+        speaker.stop()
+        listenAgainOrEnd()
     }
 
     /// The chat got a full reply. Speak it, then listen again.
@@ -90,7 +109,14 @@ final class ConversationSession {
         let plain = String(MarkdownText.attributed(text).characters)
         speaker.speak(plain, language: language()) { [weak self] in
             guard let self, self.generation == current, self.phase == .speaking else { return }
+            self.activity.stop()
             self.listenAgainOrEnd()
+        }
+        if phase == .speaking, generation == current, canBargeIn {
+            activity.start { [weak self] in
+                guard let self, self.generation == current, self.phase == .speaking else { return }
+                self.skipSpeech()
+            }
         }
     }
 
@@ -114,7 +140,7 @@ final class ConversationSession {
         let current = generation
         Task { [weak self] in
             guard let self else { return }
-            await self.chat.send(text)
+            await self.chat.send(text, context: Self.voiceNote)
             // Still waiting after the send returned: the reply never came (an error).
             if self.generation == current, self.phase == .thinking { self.stop() }
         }
@@ -136,6 +162,7 @@ final class ConversationSession {
         errorMessage = error.localizedDescription
         generation += 1
         phase = .idle
+        activity.stop()
         speaker.stop()
     }
 }

@@ -6,6 +6,10 @@ import SwiftUI
 @MainActor
 final class CardEditorWindowPresenter: NSObject, NSWindowDelegate {
     private var window: NSPanel?
+    /// True until the user drags the panel: while set, every resize (SwiftUI settles the content size after the
+    /// panel is shown, and keeps the top-left corner fixed) re-centers it.
+    private var keepCentered = false
+    private var isPositioning = false
 
     func show(card: BoardCard,
               isNew: Bool,
@@ -27,11 +31,26 @@ final class CardEditorWindowPresenter: NSObject, NSWindowDelegate {
         panel.hidesOnDeactivate = false
         panel.isReleasedWhenClosed = false
         panel.delegate = self
+        keepCentered = true
         position(panel)
         window = panel
         RegularActivation.opened(panel)
         NSApp.activate(ignoringOtherApps: true)
         panel.makeKeyAndOrderFront(nil)
+        DispatchQueue.main.async { [weak self, weak panel] in // content may have changed size once on screen
+            guard let self, let panel, panel === self.window else { return }
+            self.position(panel)
+        }
+    }
+
+    func windowDidResize(_ notification: Notification) {
+        guard keepCentered, let panel = notification.object as? NSPanel, panel === window else { return }
+        position(panel)
+    }
+
+    /// A move we did not make is the user dragging: stop re-centering.
+    func windowDidMove(_ notification: Notification) {
+        if !isPositioning { keepCentered = false }
     }
 
     func close() {
@@ -44,14 +63,23 @@ final class CardEditorWindowPresenter: NSObject, NSWindowDelegate {
         RegularActivation.closed(closing)
     }
 
-    /// Centered over the window that was active, falling back to the screen center.
+    /// Centered on the screen of the window that was active (or the main screen). The size is settled first:
+    /// before the hosting view lays out, the panel reports a stale size and lands off-center.
     private func position(_ panel: NSPanel) {
-        guard let host = NSApp.keyWindow ?? NSApp.mainWindow else {
+        isPositioning = true
+        defer { isPositioning = false }
+        let screen = (NSApp.keyWindow ?? NSApp.mainWindow)?.screen ?? NSScreen.main
+        panel.contentViewController?.view.layoutSubtreeIfNeeded()
+        guard let visible = screen?.visibleFrame else {
             panel.center()
             return
         }
-        let size = panel.frame.size
-        let frame = host.frame
-        panel.setFrameOrigin(NSPoint(x: frame.midX - size.width / 2, y: frame.midY - size.height / 2))
+        var size = panel.frame.size
+        if size.height > visible.height { // a small screen: the editor scrolls inside, so it can shrink
+            panel.setContentSize(NSSize(width: panel.contentLayoutRect.width, height: visible.height - 80))
+            size = panel.frame.size
+        }
+        let origin = NSPoint(x: visible.midX - size.width / 2, y: visible.midY - size.height / 2)
+        if panel.frame.origin != origin { panel.setFrameOrigin(origin) }
     }
 }

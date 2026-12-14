@@ -388,11 +388,13 @@ enum OpenAIWire {
 
     /// `POST {base}/audio/speech` (text to speech); the response body is the audio (MP3).
     static func makeSpeechRequest(config: AssistantRequestConfig, token: String?,
-                                  text: String, model: String, voice: String) throws -> URLRequest {
+                                  text: String, model: String, voice: String,
+                                  instructions: String? = nil) throws -> URLRequest {
         var request = URLRequest(url: try endpoint(config: config, token: token, path: "audio/speech"))
         request.httpMethod = "POST"
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
-        let body: [String: Any] = ["model": model, "voice": voice, "input": text, "response_format": "mp3"]
+        var body: [String: Any] = ["model": model, "voice": voice, "input": text, "response_format": "mp3"]
+        if let instructions, !instructions.isEmpty { body["instructions"] = instructions }
         request.httpBody = try JSONSerialization.data(withJSONObject: body)
         return authorize(request, token: token)
     }

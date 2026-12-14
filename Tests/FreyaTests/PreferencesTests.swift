@@ -19,6 +19,28 @@ final class PreferencesTests: XCTestCase {
         XCTAssertEqual(decoded.ai, AIConfig())
     }
 
+    func testOldSavedVoiceSettingsGetTheBargeInDefault() throws {
+        let old = Data(#"{"features":{"speakReplies":false}}"#.utf8)
+        let decoded = try JSONDecoder().decode(Preferences.self, from: old)
+        XCTAssertTrue(decoded.features.voiceBargeIn, "missing key falls back to on")
+        XCTAssertFalse(decoded.features.speakReplies, "a saved value is kept")
+        XCTAssertTrue(FeatureFlags().speakReplies, "new installs read replies aloud")
+        XCTAssertTrue(FeatureFlags().voiceBargeIn)
+    }
+
+    func testOldSavedDataGetsTheKokoroDefaults() throws {
+        let decoded = try JSONDecoder().decode(Preferences.self, from: Data(#"{"features":{"voiceEngine":"apple"}}"#.utf8))
+        XCTAssertEqual(decoded.features.speechVoice, .kokoro)
+        XCTAssertEqual(decoded.features.kokoroVoice, "")
+        XCTAssertEqual(decoded.features.openAIVoice, "nova")
+        XCTAssertEqual(decoded.features.voiceEngine, .apple, "the speech-to-text engine is untouched")
+        let saved = try JSONDecoder().decode(Preferences.self, from: Data(#"{"features":{"speechVoice":"openAI","kokoroVoice":"af_bella"}}"#.utf8))
+        XCTAssertEqual(saved.features.speechVoice, .openAI)
+        XCTAssertEqual(saved.features.kokoroVoice, "af_bella")
+        let broken = try JSONDecoder().decode(Preferences.self, from: Data(#"{"features":{"speechVoice":"nope"}}"#.utf8))
+        XCTAssertEqual(broken.features.speechVoice, .kokoro)
+    }
+
     func testOpenAIUsesItsOwnBaseURL() {
         var ai = AIConfig()
         ai.compatibleBaseURL = "http://localhost:1234/v1"

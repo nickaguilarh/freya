@@ -130,6 +130,8 @@ struct BoardView: View {
             progressOf: { session.progress(of: $0) },
             nextItemOf: { session.nextChecklistItem(of: $0) },
             onToggleItem: { id in Task { await session.toggleChecklistItem(id: id) } },
+            checklistOf: { session.checklist(for: $0) },
+            historyOf: { await session.history(of: $0) },
             onAddCard: { title in Task { await session.addCard(title: title, to: id) } },
             onEditCard: { edit($0, isNew: false) },
             onDeleteCard: { cardID in Task { await session.deleteCard(id: cardID) } },

@@ -1,6 +1,6 @@
 # AGENTS.md
 
-Guide for AI agents working on Freya, a native macOS 14+ notch assistant (SwiftUI + AppKit, Swift 5 mode, `Freya.xcodeproj` only, no `Package.swift`). The README covers the user-facing features; this file covers what is easy to get wrong.
+Guide for AI agents working on Freya, a native macOS 15+ notch assistant (SwiftUI + AppKit, Swift 5 mode, `Freya.xcodeproj` only, no `Package.swift`). The README covers the user-facing features; this file covers what is easy to get wrong.
 
 ## Architecture
 
@@ -45,6 +45,10 @@ Known gaps, so you don't copy them: `Preferences` and `AppSettings` use `@Observ
 
 The kanban board (`BoardStore`: `Board`, `BoardColumn`, `BoardCard`; several boards, each with its own columns) and the chat history (`ChatHistoryStore`: `ConversationRecord`, `StoredMessage`) are **always on** and always stored in the local libSQL file; they are not behind `FeatureFlags.workStore`. `BoardSession` (selected board, search `query`, `BoardLens` views) and `ChatHistorySession` in `Models/` hold the use cases; `BoardView` and `ChatHistoryView` only call them. `LibsqlWorkStore` implements all three ports (schema v7: `boards` table with a nullable `parent_id` for sub-boards, `board_columns.board_id`, `checklist_items`). `AppDelegate.stores(settings:debug:)` builds one instance, and `FeatureFlags.workStore` plus the Turso URL and token only decide whether it opens as an embedded replica. The sessions keep the instance they were built with, so a change of Turso settings applies to them at the next launch. Debug runs use `InMemoryBoardStore`, `InMemoryChatHistoryStore` and `InMemoryWorkStore`.
 
+## Card activity (metrics trail)
+
+`CardActivityStore` (+ `InMemoryCardActivityStore`) in `Models/CardActivity.swift`, implemented by `LibsqlWorkStore` (table `card_events`, schema v11). Append-only and with no foreign keys, so events outlive their card or column (column titles are copied into `from`/`to`). `BoardSession` records them best effort (failures never block an edit): created, deleted, moved between columns (with `toIsDone`), and one event per changed field on edit (title, notes, priority, due date, labels), plus checklist add/done/reopened/removed. Reordering inside a column is not recorded. Metrics read `activity(since:)`; the expanded card shows `history(of:)`. Nothing aggregates them yet.
+
 ## Card checklist
 
 Each card has an optional checklist; its progress is done/total. Port `ChecklistStore` (+ `InMemoryChecklistStore`) in `Models/ChecklistStore.swift`, implemented by `LibsqlWorkStore` (table `checklist_items`; deleting a card, column or board also deletes its items in SQL). `BoardSession(store:checklist:)` exposes `allChecklistItems`, `checklist(for:)`, `progress(of:)` and the add/toggle/rename/delete/move use cases; `BoardToolbox` has `board_add_checklist_item`, `board_toggle_checklist_item` and `board_delete_checklist_item`.
@@ -67,13 +71,21 @@ Each MCP server can carry the user's own notes for the AI (`MCPServerConfig.inst
 
 Slack goes through the tools of the Slack MCP server (OAuth sign-in in Integrations → MCP servers), so there is no bot token and no separate card. Port `SlackPort` (+ `InMemorySlack`) in `Models/`; adapter `SlackMCPClient` (`Models/SlackMCPPort.swift`) finds the `*send_message` and `*search_channels` tools by suffix, reads the argument names from their schemas and resolves `#name` to a channel id; `SlackShareSession` builds the messages (`SlackMessageFormatter`, mrkdwn) and reports `status`. The default channel is `Preferences.slackChannel` (a field in the MCP servers card, shown when a slack.com server exists). `AppDelegate` is the only place that builds the client; debug runs use `InMemorySlack`. `MainView` shows a toast when the share status becomes sent or failed.
 
+## Voice
+
+Replies are spoken by `RoutingSynthesizer` (`Speech/VoiceRouter.swift`), which picks from `FeatureFlags.speechVoice` (`kokoro` default, `openAI`, `apple`) on every reply; `voiceEngine` is only for speech to text. `KokoroSynthesizer` runs Kokoro-82M (v3, streaming per sentence, played with `AVAudioPlayerNode`) through the FluidAudio package (0.18.6 pinned with `exactVersion`, app target only). The model is **never downloaded implicitly**: Settings ▸ Voice ▸ Download calls `KokoroSynthesizer.download()` (one opaque step, so the UI shows an indeterminate "Downloading…"), and a flag in `UserDefaults` remembers it finished. Until the model is ready, or if loading or synthesis fails before any audio, the reply goes to the Apple voice (`fallback`) and the conversation goes on. The state is exposed through the `VoiceModelStatus` port (+ `InMemoryVoiceModel`). `KokoroVoices.resolve` picks `ef_dora` for `es*` and `af_heart` otherwise when the voice setting is empty. `--debug-*` runs use Apple for the Kokoro slot and never download anything.
+
+FluidAudio is added with the `TTS` trait only (`traits = ( TTS, );` on its package reference in the pbxproj). Its default `NemoTextProcessing` trait links a Rust static library that exports the same `_rust_eh_personality` as libsql-swift and fails the link with a duplicate symbol; without it the TTS frontends pass text through unchanged (no NeMo number normalization). Do not re-enable it unless libsql or FluidAudio stop clashing.
+
+Barge-in: while a reply is spoken in a continuous conversation, `MicVoiceActivityDetector` opens the microphone with voice processing (echo cancellation) and a sustained-level threshold, and cuts the speech off when the user talks (`FeatureFlags.voiceBargeIn`). The wake word is postponed.
+
 ## Work store (Turso / libSQL)
 
 The sync and the cron/log/task records are opt-in (`FeatureFlags.workStore`, off by default). The same database file also holds the board and chat history (above). The work store holds cron jobs, the work log and tasks. Daily reports and weekly plans are **not** stored; they go to Slack in a later change.
 
 - Port, record types and `InMemoryWorkStore`: `Models/WorkStore.swift`. Adapter: `Storage/LibsqlWorkStore.swift`, an `actor` that owns the `Database` and `Connection`.
 - Default file: `~/Library/Application Support/Freya/freya.db`. With a Turso URL and token it opens as an embedded replica. It syncs explicitly on open and after each write, never on an interval. A failed sync after a write keeps the local write and is reported by `checkConnection()`.
-- Schema is versioned with `PRAGMA user_version` (v10: v2 added the board and chat history tables, v3 `boards` and `board_columns.board_id`, v4 the nullable `boards.parent_id` for sub-boards, v5 `checklist_items`, v6 `automations` and `projects`, v7 `chat_messages.context` and `automations.parameters_json`, v8 `automations.allowed_tools_json`, v9 `projects.parent_id` for sub-projects, v10 the FTS5 index `chat_messages_fts`). IDs are UUID text, dates are ISO-8601 text, every table has `created_at` and `updated_at`. A database with a newer version is refused.
+- Schema is versioned with `PRAGMA user_version` (v11: v2 added the board and chat history tables, v3 `boards` and `board_columns.board_id`, v4 the nullable `boards.parent_id` for sub-boards, v5 `checklist_items`, v6 `automations` and `projects`, v7 `chat_messages.context` and `automations.parameters_json`, v8 `automations.allowed_tools_json`, v9 `projects.parent_id` for sub-projects, v10 the FTS5 index `chat_messages_fts`, v11 `card_events`). IDs are UUID text, dates are ISO-8601 text, every table has `created_at` and `updated_at`. A database with a newer version is refused.
 - The Turso token lives in the Keychain (service `com.freya.app.turso`, account `auth-token`); the URL is `Preferences.tursoURL`.
 - Cron jobs are only stored. `CronAction` is `reminder(text)` or `llmPrompt(prompt)`. Nothing runs them yet.
 
@@ -92,7 +104,7 @@ The sync and the cron/log/task records are opt-in (`FeatureFlags.workStore`, off
 - Do not let the `xcodeproj` Ruby gem or Xcode-style tooling rewrite it wholesale: the file contains pre-existing duplicate `PBXFileReference`/`PBXBuildFile`/group entries, and a rewrite deletes ~150 lines of unrelated churn. Edit it surgically.
 - Only one of each duplicated group is referenced from the main group. Check which one before adding a file to a group.
 - `FreyaTests` is a **hostless** bundle that compiles the app sources directly. There is no `Freya` module to import, so test files must not use `@testable import Freya`.
-- A new file under `Models/` must be added to the Sources phases of **both** targets (this includes `MainSection`, `BoardLens`, `SlackPort`, `SlackShareSession`, `SlackMessageFormatter`, `SlackMCPPort`, `MCPOAuth`, `BoardStore`, `BoardSession`, `ChatHistoryStore`, `ChatHistorySession`). Files under `Window/`, `Views/` (including `Views/Main/MainRail` and `TasksPanel`, `Views/Integrations/`) and `Integrations/` go only in the app target. A new adapter that imports `Libsql` and is tested must be in both too, and `Libsql` must be linked to both targets.
+- A new file under `Models/` must be added to the Sources phases of **both** targets (this includes `MainSection`, `BoardLens`, `SlackPort`, `SlackShareSession`, `SlackMessageFormatter`, `SlackMCPPort`, `MCPOAuth`, `BoardStore`, `BoardSession`, `ChatHistoryStore`, `ChatHistorySession`, `VoiceModelStatus`). Files under `Window/`, `Views/` (including `Views/Main/MainRail` and `TasksPanel`, `Views/Integrations/`) and `Integrations/` go only in the app target. A new adapter that imports `Libsql` and is tested must be in both too, and `Libsql` must be linked to both targets.
 - Keep `Freya.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved` committed. `xcuserdata` is git-ignored.
 
 ## Commands

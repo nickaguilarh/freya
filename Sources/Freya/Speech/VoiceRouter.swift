@@ -54,23 +54,31 @@ final class RoutingRecognizer: SpeechRecognizing {
     func finish() { current.finish() }
 }
 
+/// Picks who speaks from `speechVoice` each time a reply starts, so changing the setting applies immediately.
 @MainActor
 final class RoutingSynthesizer: SpeechSynthesizing {
     private let apple: SpeechSynthesizing
     private let openAI: SpeechSynthesizing
-    private let engine: () -> VoiceEngine
+    private let kokoro: SpeechSynthesizing
+    private let engine: () -> SpeechVoiceEngine
     private var current: SpeechSynthesizing
 
-    init(apple: SpeechSynthesizing, openAI: SpeechSynthesizing, engine: @escaping () -> VoiceEngine) {
+    init(apple: SpeechSynthesizing, openAI: SpeechSynthesizing, kokoro: SpeechSynthesizing,
+         engine: @escaping () -> SpeechVoiceEngine) {
         self.apple = apple
         self.openAI = openAI
+        self.kokoro = kokoro
         self.engine = engine
         current = apple
     }
 
     func speak(_ text: String, language: String?, onFinished: @escaping () -> Void) {
         current.stop()
-        current = engine() == .openAI ? openAI : apple
+        switch engine() {
+        case .kokoro: current = kokoro
+        case .openAI: current = openAI
+        case .apple: current = apple
+        }
         current.speak(text, language: language, onFinished: onFinished)
     }
 
