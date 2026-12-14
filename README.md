@@ -1,12 +1,12 @@
 # Freya — Phase 1: Notch Shell
 
-Native macOS 14+ agent app (SwiftUI + AppKit). The only third-party dependency is the libSQL SDK, used by the optional work store. This phase only has the notch overlay, the geometry detection and the expand/collapse state machine. AI modules plug in later.
+Native macOS 15+ agent app (SwiftUI + AppKit). The only third-party dependency is the libSQL SDK, used by the optional work store. This phase only has the notch overlay, the geometry detection and the expand/collapse state machine. AI modules plug in later.
 
 ## Build and run
 
 Open `Freya.xcodeproj` in Xcode and run the `Freya` scheme (⌘R). There is no Dock icon, and the notch appears at the top of the screen.
 
-Already configured: macOS 14.0 target, `LSUIElement = YES` in `Resources/Info.plist`, bundle id `com.freya.app`, Swift 5 mode, sandbox off, ad-hoc signing (Sign to Run Locally). To use your own signing, change Team and Bundle Identifier under Signing & Capabilities. Stop the app with the Stop button, or `pkill -x Freya`.
+Already configured: macOS 15.0 target, `LSUIElement = YES` in `Resources/Info.plist`, bundle id `com.freya.app`, Swift 5 mode, sandbox off, ad-hoc signing (Sign to Run Locally). To use your own signing, change Team and Bundle Identifier under Signing & Capabilities. Stop the app with the Stop button, or `pkill -x Freya`.
 
 New `.swift` files: create them inside `Sources/Freya/<folder>` through Xcode (File ▸ New ▸ File, target Freya).
 

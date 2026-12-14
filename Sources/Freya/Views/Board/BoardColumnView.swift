@@ -19,6 +19,8 @@ struct BoardColumnView: View {
     /// The next checklist item still to do on a card, and the tick that completes it.
     let nextItemOf: (UUID) -> ChecklistItem?
     let onToggleItem: (UUID) -> Void
+    let checklistOf: (UUID) -> [ChecklistItem]
+    let historyOf: (UUID) async -> [CardActivity]
 
     let onAddCard: (String) -> Void
     let onEditCard: (BoardCard) -> Void
@@ -104,7 +106,8 @@ struct BoardColumnView: View {
         return VStack(spacing: 4) {
             if dropBefore == card.id { insertionLine }
             BoardCardView(card: card, isDone: column.isDone, progress: progressOf(card.id), columns: boardColumns, actions: actions,
-                          nextItem: nextItemOf(card.id), onToggleItem: onToggleItem)
+                          nextItem: nextItemOf(card.id), onToggleItem: onToggleItem,
+                          items: checklistOf(card.id), loadHistory: historyOf)
         }
         .draggable(BoardCardDragItem(id: card.id))
         .dropDestination(for: BoardCardDragItem.self) { items, _ in

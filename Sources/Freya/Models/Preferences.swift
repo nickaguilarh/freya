@@ -255,13 +255,28 @@ struct FeatureFlags: Codable, Equatable {
     /// Send the prompt once the user stops talking.
     var dictationAutoSend = true
     /// In a voice conversation, read the reply aloud.
-    var speakReplies = false
+    var speakReplies = true
+    /// While Freya speaks in a voice conversation, talking over her cuts her off and Freya listens.
+    var voiceBargeIn = true
     /// Hold this key anywhere to talk to Freya.
     var pushToTalk = PushToTalkKey.rightOption
-    /// Who turns speech into text and text into speech.
+    /// Who turns speech into text (dictation). Replies are spoken by `speechVoice`.
     var voiceEngine = VoiceEngine.openAI
+    /// Who speaks the replies: Kokoro (local model, downloaded once), OpenAI or the system voice.
+    var speechVoice = SpeechVoiceEngine.kokoro
+    /// Kokoro voice id; empty picks one from the language (`KokoroVoices.resolve`).
+    var kokoroVoice = ""
     /// OpenAI voice used to read replies (OpenAI engine).
-    var openAIVoice = "alloy"
+    var openAIVoice = "nova"
+    /// How fast replies are spoken (0.7-1.3, 1 = normal). Applies to every voice engine.
+    var voiceSpeed = VoiceTuning.normalSpeed
+    /// Pitch shift in semitones (-3...3, 0 = the voice as it is). Kokoro and Apple; OpenAI follows `openAIStyle`.
+    var voicePitch = 0.0
+    /// How OpenAI should sound ("calm and warm", "cheerful"...); empty uses a warm conversational default.
+    var openAIStyle = ""
+
+    /// The speed and pitch above, clamped.
+    var voiceTuning: VoiceTuning { VoiceTuning(speed: voiceSpeed, pitch: voicePitch) }
     /// Language identifier for voice input (e.g. "es-ES"); empty follows the system.
     var dictationLanguage = ""
     /// Keep work entries, tasks and cron jobs in a local database (optionally synced with Turso). Opt-in.
@@ -297,9 +312,15 @@ struct FeatureFlags: Codable, Equatable {
         dictationAutoSend = c.value(.dictationAutoSend, true)
         dictationPause = min(max(c.value(.dictationPause, Self.defaultDictationPause), 1), 6)
         speakReplies = c.value(.speakReplies, false)
+        voiceBargeIn = c.value(.voiceBargeIn, true)
         pushToTalk = c.value(.pushToTalk, .rightOption)
         voiceEngine = c.value(.voiceEngine, .openAI)
-        openAIVoice = c.value(.openAIVoice, "alloy")
+        speechVoice = c.value(.speechVoice, .kokoro)
+        kokoroVoice = c.value(.kokoroVoice, "")
+        openAIVoice = c.value(.openAIVoice, "nova")
+        voiceSpeed = VoiceTuning.clampSpeed(c.value(.voiceSpeed, VoiceTuning.normalSpeed))
+        voicePitch = VoiceTuning.clampPitch(c.value(.voicePitch, 0.0))
+        openAIStyle = c.value(.openAIStyle, "")
         dictationLanguage = c.value(.dictationLanguage, "")
         teleprompterReplies = c.value(.teleprompterReplies, .off)
         workStore = c.value(.workStore, false)
@@ -312,9 +333,38 @@ struct FeatureFlags: Codable, Equatable {
     }
 }
 
+/// How a reply is spoken: speed and pitch, kept inside the range where every engine still sounds natural.
+struct VoiceTuning: Equatable {
+    static let normalSpeed = 1.0
+    static let speedRange = 0.7...1.3
+    static let pitchRange = -3.0...3.0
+
+    let speed: Double
+    /// Semitones.
+    let pitch: Double
+
+    init(speed: Double = VoiceTuning.normalSpeed, pitch: Double = 0) {
+        self.speed = Self.clampSpeed(speed)
+        self.pitch = Self.clampPitch(pitch)
+    }
+
+    static func clampSpeed(_ value: Double) -> Double { min(max(value, speedRange.lowerBound), speedRange.upperBound) }
+    static func clampPitch(_ value: Double) -> Double { min(max(value, pitchRange.lowerBound), pitchRange.upperBound) }
+
+    /// Pitch in cents, for a time-pitch unit.
+    var pitchCents: Float { Float(pitch * 100) }
+    /// Pitch as a frequency ratio, for `AVSpeechUtterance.pitchMultiplier`.
+    var pitchMultiplier: Float { Float(pow(2.0, pitch / 12.0)) }
+}
+
 /// Speech engine: Apple's on this Mac, or OpenAI's audio API (needs the API key; each phrase is sent to the server).
 enum VoiceEngine: String, Codable, CaseIterable {
     case apple, openAI
+}
+
+/// Who speaks Freya's replies. Kokoro runs on this Mac after a one-time model download.
+enum SpeechVoiceEngine: String, Codable, CaseIterable {
+    case kokoro, openAI, apple
 }
 
 /// How a finished AI reply can reach the teleprompter.

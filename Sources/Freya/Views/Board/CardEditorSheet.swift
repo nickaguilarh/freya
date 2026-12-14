@@ -8,6 +8,8 @@ struct CardEditorSheet: View {
     @State private var newLabel = ""
     @State private var newItem = ""
     @State private var confirmDiscard = false
+    @State private var isRewriting = false
+    @State private var rewriteError: String?
     private let original: BoardCard
     @FocusState private var titleFocused: Bool
     @FocusState private var newItemFocused: Bool
@@ -47,6 +49,7 @@ struct CardEditorSheet: View {
                         .lineLimit(1...3)
                         .focused($titleFocused)
                         .accessibilityLabel("Card title")
+                    if board.canRewriteCards { rewriteRow }
                     field("Notes") { notesEditor }
                     field("Priority") { priorityPicker }
                     checklistSection
@@ -113,6 +116,44 @@ struct CardEditorSheet: View {
         guard !text.isEmpty else { return }
         let id = draft.id
         Task { await board.addChecklistItem(text: text, to: id) }
+    }
+
+    private var rewriteRow: some View {
+        HStack(spacing: 8) {
+            Button(action: rewrite) {
+                Label("Rewrite with AI", systemImage: "sparkles")
+            }
+            .controlSize(.small)
+            .disabled(isRewriting || (trimmedTitle.isEmpty && draft.notes.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty))
+            .accessibilityLabel("Rewrite title, notes and subtasks with AI")
+            if isRewriting { ProgressView().controlSize(.small) }
+            if let rewriteError {
+                Text(rewriteError).font(.caption).foregroundStyle(.red).lineLimit(2)
+            }
+            Spacer(minLength: 0)
+        }
+    }
+
+    /// Replaces the draft's title and notes (saved with Save, discarded by Cancel). Subtasks are renamed at once, like
+    /// every checklist edit.
+    private func rewrite() {
+        isRewriting = true
+        rewriteError = nil
+        let (title, notes) = (draft.title, draft.notes)
+        Task {
+            defer { isRewriting = false }
+            do {
+                let result = try await board.rewriteCard(id: draft.id, title: title, notes: notes)
+                if result.title == title.trimmingCharacters(in: .whitespacesAndNewlines),
+                   result.notes == notes.trimmingCharacters(in: .whitespacesAndNewlines) {
+                    rewriteError = "The assistant returned the same text."
+                }
+                draft.title = result.title
+                draft.notes = result.notes
+            } catch {
+                rewriteError = error.localizedDescription
+            }
+        }
     }
 
     private var notesEditor: some View {

@@ -124,12 +124,13 @@ final class ChatSession {
     }
 
     /// Sends `text` and waits for the full reply. Blank input and sends while busy are ignored.
-    func send(_ text: String) async {
+    /// `context` is a hidden note for the model that travels with the user message (not shown in the chat).
+    func send(_ text: String, context: String? = nil) async {
         let prompt = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !prompt.isEmpty, !isBusy else { return }
 
         let token = generation
-        let userMessage = ChatMessage(role: .user, text: prompt)
+        let userMessage = ChatMessage(role: .user, text: prompt, context: context)
         messages.append(userMessage)
         status = .thinking
         onMessageCommitted?(userMessage)

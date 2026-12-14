@@ -3,7 +3,7 @@ import Foundation
 /// Adapter: talks to OpenAI, or to any OpenAI-compatible server, using only `URLSession`.
 /// Reads the settings and the token on every call, so changes apply immediately.
 @MainActor
-final class OpenAICompatibleClient: AssistantPort, ModelCatalogPort {
+final class OpenAICompatibleClient: AssistantPort, ModelCatalogPort, TextCompletionPort {
     private let settings: AppSettings
     private let session: URLSession
     private let tools: (any AIToolRunning)?
@@ -95,6 +95,18 @@ final class OpenAICompatibleClient: AssistantPort, ModelCatalogPort {
         let result = text.trimmingCharacters(in: .whitespacesAndNewlines)
         if result.isEmpty { throw AssistantError.emptyReply }
         return result
+    }
+
+    /// One prompt, no tools, no history: used by the card rewriter.
+    func complete(prompt: String, system: String) async throws -> String {
+        try await run(prompt: prompt, system: system, tools: NoTools())
+    }
+
+    private final class NoTools: AIToolRunning {
+        let tools: [AIToolSpec] = []
+        func call(name: String, argumentsJSON: String) async -> AIToolResult {
+            AIToolResult(text: "No tools available.", isError: true)
+        }
     }
 
     /// Tools are offered only when a runner exists, the setting is on and it has something to offer.

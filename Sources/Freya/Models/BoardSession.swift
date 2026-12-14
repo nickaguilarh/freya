@@ -25,6 +25,9 @@ final class BoardSession {
 
     @ObservationIgnored private let store: any BoardStore
     @ObservationIgnored private let checklist: any ChecklistStore
+    @ObservationIgnored private let activity: any CardActivityStore
+    /// Nil when no assistant is wired (the editor then hides the rewrite button).
+    @ObservationIgnored private let rewriter: CardRewriter?
     @ObservationIgnored let now: () -> Date
     @ObservationIgnored private let makeID: () -> UUID
     @ObservationIgnored let calendar: Calendar
@@ -32,13 +35,30 @@ final class BoardSession {
     /// Called after cards or columns change (add, edit, delete, move, load). Lets the reminders re-plan.
     @ObservationIgnored var onCardsChanged: (() -> Void)?
 
-    init(store: any BoardStore, checklist: (any ChecklistStore)? = nil, now: @escaping () -> Date = Date.init, makeID: @escaping () -> UUID = UUID.init,
+    init(store: any BoardStore, checklist: (any ChecklistStore)? = nil, activity: (any CardActivityStore)? = nil, rewriter: CardRewriter? = nil,
+         now: @escaping () -> Date = Date.init, makeID: @escaping () -> UUID = UUID.init,
          calendar: Calendar = .current) {
         self.store = store
         self.checklist = checklist ?? InMemoryChecklistStore()
+        self.activity = activity ?? InMemoryCardActivityStore()
+        self.rewriter = rewriter
         self.now = now
         self.makeID = makeID
         self.calendar = calendar
+    }
+
+    var canRewriteCards: Bool { rewriter != nil }
+
+    /// Rewrites a card's title, notes and subtasks. The subtasks are saved here (checklist edits are not part of
+    /// the editor's Save); the title and notes come back for the caller to put in its draft.
+    func rewriteCard(id: UUID, title: String, notes: String) async throws -> CardRewrite {
+        guard let rewriter else { throw CardRewriteError.unreadableReply }
+        let current = checklist(for: id)
+        let result = try await rewriter.rewrite(title: title, notes: notes, items: current.map(\.text))
+        for (item, text) in zip(current, result.items) where item.text != text {
+            await renameChecklistItem(id: item.id, text: text)
+        }
+        return result
     }
 
     var selectedBoard: Board? { boards.first { $0.id == selectedBoardID } }
@@ -112,6 +132,7 @@ final class BoardSession {
         allCards.append(card)
         onCardsChanged?()
         await persist { try await $0.save(card) }
+        await log(event(.created, card: card, to: columnTitle(columnID), at: date))
     }
 
     /// Edits title, notes, priority, due date and labels. Column and position change only through `moveCard`.
@@ -125,9 +146,11 @@ final class BoardSession {
         updated.position = allCards[index].position
         updated.createdAt = allCards[index].createdAt
         updated.updatedAt = now()
+        let before = allCards[index]
         allCards[index] = updated
         onCardsChanged?()
         await persist { try await $0.save(updated) }
+        await log(changes(from: before, to: updated, at: updated.updatedAt))
     }
 
     func deleteCard(id: UUID) async {
@@ -142,6 +165,7 @@ final class BoardSession {
             try await store.deleteCard(id: id)
             for item in changed { try await store.save(item) }
         }
+        await log(event(.deleted, card: card, from: columnTitle(card.columnID), at: now()))
     }
 
     func moveCard(id: UUID, to columnID: UUID, at index: Int) async {
@@ -179,6 +203,54 @@ final class BoardSession {
         await persist { store in
             for item in changed { try await store.save(item) }
         }
+        if sourceID != columnID {
+            await log(event(.moved, card: card, from: columnTitle(sourceID), to: columnTitle(columnID), at: date,
+                            toIsDone: isDoneColumn(columnID)))
+        }
+    }
+
+    // MARK: - Activity
+
+    /// The newest events of a card, newest first. Empty if the trail cannot be read.
+    func history(of cardID: UUID, limit: Int = 8) async -> [CardActivity] {
+        (try? await activity.activity(cardID: cardID, limit: limit)) ?? []
+    }
+
+    /// Best effort: the trail never blocks or fails an edit.
+    private func log(_ events: [CardActivity]) async {
+        guard !events.isEmpty else { return }
+        try? await activity.record(events)
+    }
+
+    private func log(_ event: CardActivity) async { await log([event]) }
+
+    private func columnTitle(_ id: UUID) -> String { allColumns.first { $0.id == id }?.title ?? "?" }
+
+    private func isDoneColumn(_ id: UUID) -> Bool { allColumns.first { $0.id == id }?.isDone ?? false }
+
+    private func event(_ kind: CardActivity.Kind, card: BoardCard, from: String? = nil, to: String? = nil,
+                       at date: Date, toIsDone: Bool = false) -> CardActivity {
+        CardActivity(id: makeID(), cardID: card.id, boardID: allColumns.first { $0.id == card.columnID }?.boardID,
+                     kind: kind, from: from, to: to, toIsDone: toIsDone, at: date)
+    }
+
+    private static let priorityNames = ["none", "low", "medium", "high"]
+
+    /// One event per field that actually changed.
+    private func changes(from old: BoardCard, to new: BoardCard, at date: Date) -> [CardActivity] {
+        func priority(_ value: Int) -> String { Self.priorityNames[min(max(value, 0), 3)] }
+        func due(_ value: Date?) -> String? { value?.formatted(date: .abbreviated, time: .omitted) }
+        var events: [CardActivity] = []
+        if old.title != new.title { events.append(event(.title, card: new, from: old.title, to: new.title, at: date)) }
+        if old.notes != new.notes { events.append(event(.notes, card: new, at: date)) }
+        if old.priority != new.priority {
+            events.append(event(.priority, card: new, from: priority(old.priority), to: priority(new.priority), at: date))
+        }
+        if old.dueDate != new.dueDate { events.append(event(.dueDate, card: new, from: due(old.dueDate), to: due(new.dueDate), at: date)) }
+        if old.labels != new.labels {
+            events.append(event(.labels, card: new, from: old.labels.joined(separator: ", "), to: new.labels.joined(separator: ", "), at: date))
+        }
+        return events
     }
 
     // MARK: - Checklist
@@ -209,10 +281,37 @@ final class BoardSession {
         )
         allChecklistItems.append(item)
         await persistChecklist { try await $0.save(item) }
+        if let card = allCards.first(where: { $0.id == cardID }) { await log(event(.checklistAdded, card: card, to: trimmed, at: date)) }
     }
 
     func toggleChecklistItem(id: UUID) async {
         await mutateChecklistItem(id) { $0.isDone.toggle() }
+        if let item = allChecklistItems.first(where: { $0.id == id }), let card = allCards.first(where: { $0.id == item.cardID }) {
+            await log(event(item.isDone ? .checklistDone : .checklistReopened, card: card, to: item.text, at: now()))
+            if item.isDone { await advanceCard(card.id) }
+        }
+    }
+
+    /// Checklist-driven flow: when every item is done the card goes to the board's done column; when the
+    /// first item is ticked and the card still sits in the first column it goes to the next one.
+    private func advanceCard(_ cardID: UUID) async {
+        guard let card = allCards.first(where: { $0.id == cardID }),
+              let current = allColumns.first(where: { $0.id == card.columnID }) else { return }
+        let ordered = allColumns.filter { $0.boardID == current.boardID }.sorted { $0.position < $1.position }
+        let items = checklist(for: cardID)
+        let finished = !items.isEmpty && items.allSatisfy(\.isDone)
+        let target: BoardColumn?
+        if finished {
+            guard !current.isDone else { return }
+            target = ordered.first(where: \.isDone)
+        } else if ordered.first?.id == current.id, !current.isDone,
+                  let next = ordered.dropFirst().first, !next.isDone {
+            target = next
+        } else {
+            target = nil
+        }
+        guard let target else { return }
+        await moveCard(id: cardID, to: target.id, at: cards(in: target.id).count)
     }
 
     func renameChecklistItem(id: UUID, text: String) async {
@@ -228,6 +327,7 @@ final class BoardSession {
             try await store.deleteChecklistItem(id: id)
             for changedItem in changed { try await store.save(changedItem) }
         }
+        if let card = allCards.first(where: { $0.id == item.cardID }) { await log(event(.checklistRemoved, card: card, from: item.text, at: now())) }
     }
 
     func moveChecklistItem(id: UUID, to index: Int) async {
@@ -374,6 +474,10 @@ final class BoardSession {
             for cardID in removedCardIDs { try await checklist.deleteChecklistItems(cardID: cardID) }
             try await store.deleteColumn(id: id)
             for changed in changedColumns { try await store.save(changed) }
+        }
+        if let destination {
+            await log(moved.map { event(.moved, card: $0, from: column.title, to: columnTitle(destination), at: date,
+                                        toIsDone: isDoneColumn(destination)) })
         }
     }
 

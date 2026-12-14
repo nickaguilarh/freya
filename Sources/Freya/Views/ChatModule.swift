@@ -158,14 +158,19 @@ struct ChatModuleView: View {
         case .idle: conversation.errorMessage ?? "Ask Freya…"
         case .listening: conversation.isTranscribing ? "Transcribing…" : "Listening…"
         case .thinking: "Thinking…"
-        case .speaking: "Speaking…"
+        case .speaking: conversation.canBargeIn ? "Speak to interrupt" : "Speaking…"
         }
+    }
+
+    /// While Freya speaks, the button only cuts her audio and listens again; otherwise it starts or ends the conversation.
+    private func stopOrToggle() {
+        if conversation.phase == .speaking, conversation.canBargeIn { conversation.skipSpeech() } else { conversation.toggle() }
     }
 
     /// Starts or ends the voice conversation.
     private var micButton: some View {
         let active = conversation.isActive
-        return Button { conversation.toggle() } label: {
+        return Button { stopOrToggle() } label: {
             Image(systemName: active ? "stop.circle.fill" : "mic.fill")
                 .font(.system(size: active ? 18 : 14))
                 .foregroundStyle(active ? Color.green : .white.opacity(0.6))
@@ -173,7 +178,8 @@ struct ChatModuleView: View {
                 .symbolEffect(.pulse, isActive: conversation.phase == .listening)
         }
         .buttonStyle(.plain)
-        .help(active ? "End the conversation" : "Talk to Freya")
+        .help(conversation.phase == .speaking && conversation.canBargeIn ? "Stop speaking and listen"
+              : active ? "End the conversation" : "Talk to Freya")
         .accessibilityLabel(active ? "End the conversation" : "Start a voice conversation")
     }
 

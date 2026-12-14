@@ -14,7 +14,7 @@ struct WorkStoreError: LocalizedError {
 /// A sync that fails after a write never loses the write: the error is remembered and `checkConnection()`
 /// reports it. The SDK classes are not `Sendable`, so they are only touched from inside this actor.
 actor LibsqlWorkStore: WorkStore, BoardStore, ChatHistoryStore, ChatSearchStore, ChecklistStore, AutomationStore, ProjectStore {
-    static let schemaVersion = 10
+    static let schemaVersion = 11
 
     static var defaultPath: URL {
         let base = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
@@ -84,14 +84,11 @@ actor LibsqlWorkStore: WorkStore, BoardStore, ChatHistoryStore, ChatSearchStore,
                 case 0: try transaction.executeBatch(LibsqlSchema.v1)
                 case 1: try transaction.executeBatch(LibsqlSchema.v2)
                 case 2: try migrateV3(transaction)
-                case 3: try transaction.executeBatch(LibsqlSchema.v4)
-                case 4: try transaction.executeBatch(LibsqlSchema.v5)
-                case 5: try transaction.executeBatch(LibsqlSchema.v6)
-                case 6: try transaction.executeBatch(LibsqlSchema.v7)
-                case 7: try transaction.executeBatch(LibsqlSchema.v8)
-                case 8: try transaction.executeBatch(LibsqlSchema.v9)
-                case 9: try transaction.executeBatch(LibsqlSchema.v10)
-                default: throw WorkStoreError(message: "No migration from schema v\(version).")
+                default:
+                    guard let batch = LibsqlSchema.plainSteps[safe: version - 3] else {
+                        throw WorkStoreError(message: "No migration from schema v\(version).")
+                    }
+                    try transaction.executeBatch(batch)
                 }
                 version += 1
                 _ = try transaction.execute("PRAGMA user_version = \(version)")
@@ -574,7 +571,56 @@ extension LibsqlWorkStore {
 }
 
 /// SQL per schema version.
+extension LibsqlWorkStore: CardActivityStore {
+    func record(_ events: [CardActivity]) async throws {
+        guard !events.isEmpty else { return }
+        let sql = """
+            INSERT OR IGNORE INTO card_events (id, card_id, board_id, kind, from_value, to_value, to_is_done, at)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+            """
+        try writeAll(events.map { event in
+            let params: [ValueRepresentable] = [
+                event.id.uuidString, event.cardID.uuidString, optionalValue(event.boardID?.uuidString), event.kind.rawValue,
+                optionalValue(event.from), optionalValue(event.to), event.toIsDone ? 1 : 0, text(event.at)
+            ]
+            return (sql, params)
+        })
+    }
+
+    func activity(cardID: UUID, limit: Int) async throws -> [CardActivity] {
+        let rows = try open().connection.query("""
+            SELECT id, card_id, board_id, kind, from_value, to_value, to_is_done, at FROM card_events
+            WHERE card_id = '\(cardID.uuidString)' ORDER BY at DESC, id LIMIT \(max(limit, 1))
+            """)
+        return try rows.compactMap(activity(from:))
+    }
+
+    func activity(since date: Date) async throws -> [CardActivity] {
+        let rows = try open().connection.query("""
+            SELECT id, card_id, board_id, kind, from_value, to_value, to_is_done, at FROM card_events
+            WHERE at >= '\(text(date))' ORDER BY at ASC, id
+            """)
+        return try rows.compactMap(activity(from:))
+    }
+
+    /// Rows with an unknown `kind` (written by a newer app) are skipped instead of failing the whole read.
+    private func activity(from row: Row) throws -> CardActivity? {
+        guard let kind = CardActivity.Kind(rawValue: try row.getString(3)) else { return nil }
+        return CardActivity(id: try uuid(row, 0), cardID: try uuid(row, 1),
+                            boardID: try optionalString(row, 2).flatMap(UUID.init(uuidString:)), kind: kind,
+                            from: try optionalString(row, 4), to: try optionalString(row, 5),
+                            toIsDone: try row.getInt(6) != 0, at: try date(row, 7))
+    }
+}
+
+private extension Array {
+    subscript(safe index: Int) -> Element? { indices.contains(index) && index >= 0 ? self[index] : nil }
+}
+
 enum LibsqlSchema {
+    /// Migrations from v3 on that are plain SQL batches: `plainSteps[0]` takes v3 to v4.
+    static var plainSteps: [String] { [v4, v5, v6, v7, v8, v9, v10, v11] }
+
     static let v1 = """
         CREATE TABLE IF NOT EXISTS work_entries (
             id TEXT PRIMARY KEY,
@@ -680,6 +726,21 @@ enum LibsqlSchema {
             updated_at TEXT NOT NULL
         );
         CREATE INDEX IF NOT EXISTS idx_checklist_items_card ON checklist_items(card_id, position);
+        """
+    /// v11: append-only trail of what happens to the cards (metrics). No foreign keys: events outlive their card.
+    static let v11 = """
+        CREATE TABLE IF NOT EXISTS card_events (
+            id TEXT PRIMARY KEY,
+            card_id TEXT NOT NULL,
+            board_id TEXT,
+            kind TEXT NOT NULL,
+            from_value TEXT,
+            to_value TEXT,
+            to_is_done INTEGER NOT NULL DEFAULT 0,
+            at TEXT NOT NULL
+        );
+        CREATE INDEX IF NOT EXISTS idx_card_events_card ON card_events(card_id, at);
+        CREATE INDEX IF NOT EXISTS idx_card_events_at ON card_events(at);
         """
     /// v10: full-text index of the chat messages (the assistant's memory search). The index only stores `body`;
     /// triggers keep it in step with `chat_messages`, and the first INSERT indexes the messages that already exist.

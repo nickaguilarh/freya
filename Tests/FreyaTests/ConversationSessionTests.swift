@@ -40,13 +40,18 @@ final class ConversationSessionTests: XCTestCase {
     private var brain: Brain!
     private var chat: ChatSession!
     private var conversation: ConversationSession!
+    private var activity: InMemoryVoiceActivity!
+    private var bargeInEnabled = true
 
     override func setUp() {
+        activity = InMemoryVoiceActivity()
+        bargeInEnabled = true
         mic = Mic(); speaker = Speaker(); brain = Brain()
         chat = ChatSession(assistant: brain, flushInterval: .zero)
         let dictation = DictationSession(recognizer: mic, silenceTimeout: 10, noSpeechTimeout: 10)
         conversation = ConversationSession(dictation: dictation, chat: chat, speaker: speaker,
-                                           speaksReplies: { true }, language: { nil })
+                                           speaksReplies: { true }, language: { nil },
+                                           activity: activity, bargeIn: { [unowned self] in bargeInEnabled })
         chat.onReplyFinished = { [unowned conversation] in conversation?.replyArrived($0) }
     }
 
@@ -69,6 +74,82 @@ final class ConversationSessionTests: XCTestCase {
         XCTAssertEqual(mic.started, 2)
     }
 
+    private func reachSpeaking() async {
+        conversation.start()
+        mic.onUpdate?("hello", true)
+        await waitUntil(self.conversation.phase == .speaking)
+    }
+
+    func testSpeakingOverTheReplyCutsTheAudioAndListensAgain() async {
+        await reachSpeaking()
+        XCTAssertTrue(activity.isRunning)
+        let stoppedBefore = speaker.stopped
+
+        activity.trigger()
+
+        XCTAssertEqual(conversation.phase, .listening)
+        XCTAssertEqual(speaker.stopped, stoppedBefore + 1)
+        XCTAssertFalse(activity.isRunning)
+        XCTAssertEqual(mic.started, 2)
+    }
+
+    func testNoBargeInWhenTheFlagIsOff() async {
+        bargeInEnabled = false
+        await reachSpeaking()
+        XCTAssertEqual(activity.starts, 0)
+        XCTAssertEqual(conversation.phase, .speaking)
+    }
+
+    func testPushToTalkNeverUsesBargeIn() async {
+        conversation.start(continuous: false)
+        mic.onUpdate?("hello", true)
+        await waitUntil(self.conversation.phase == .speaking)
+        XCTAssertEqual(activity.starts, 0)
+        speaker.finish?()
+        XCTAssertEqual(conversation.phase, .idle)
+    }
+
+    func testAnInterruptionFromAnOldConversationIsIgnored() async {
+        await reachSpeaking()
+        conversation.stop()
+        XCTAssertFalse(activity.isRunning, "stop turns the detector off")
+        activity.trigger()
+        XCTAssertEqual(conversation.phase, .idle)
+
+        await reachSpeaking() // a new conversation (new generation) is speaking again
+        XCTAssertEqual(activity.starts, 2)
+        activity.trigger()
+        XCTAssertEqual(conversation.phase, .listening)
+    }
+
+    func testFinishingTheReplyTurnsTheDetectorOff() async {
+        await reachSpeaking()
+        speaker.finish?()
+        XCTAssertFalse(activity.isRunning)
+        XCTAssertEqual(conversation.phase, .listening)
+    }
+
+    func testSkipSpeechCutsOnlyTheAudio() async {
+        await reachSpeaking()
+        conversation.skipSpeech()
+        XCTAssertEqual(conversation.phase, .listening)
+        XCTAssertFalse(activity.isRunning)
+    }
+
+    func testRecognizerFailureTurnsTheDetectorOff() async {
+        await reachSpeaking()
+        conversation.skipSpeech()
+        mic.onFailure?(.permissionDenied)
+        XCTAssertEqual(conversation.phase, .idle)
+        XCTAssertFalse(activity.isRunning)
+    }
+
+    func testTheUserMessageCarriesTheVoiceNote() async {
+        await reachSpeaking()
+        XCTAssertEqual(chat.messages.first?.context, ConversationSession.voiceNote)
+        XCTAssertTrue(ConversationSession.voiceNote.contains("1–3 frases cortas"))
+    }
+
     func testStopEndsEverythingAndReleasesMicAndSpeaker() {
         conversation.start()
         conversation.stop()
@@ -80,7 +161,8 @@ final class ConversationSessionTests: XCTestCase {
     func testSilenceWithoutWordsEndsTheConversation() async {
         let dictation = DictationSession(recognizer: mic, silenceTimeout: 10, noSpeechTimeout: 0.03)
         conversation = ConversationSession(dictation: dictation, chat: chat, speaker: speaker,
-                                           speaksReplies: { true }, language: { nil })
+                                           speaksReplies: { true }, language: { nil },
+                                           activity: InMemoryVoiceActivity(), bargeIn: { true })
         conversation.start()
         await waitUntil(self.conversation.phase == .idle)
         XCTAssertEqual(conversation.phase, .idle)
@@ -105,7 +187,8 @@ final class ConversationSessionTests: XCTestCase {
     func testNotSpeakingRepliesListensStraightAway() async {
         let dictation = DictationSession(recognizer: mic, silenceTimeout: 10, noSpeechTimeout: 10)
         conversation = ConversationSession(dictation: dictation, chat: chat, speaker: speaker,
-                                           speaksReplies: { false }, language: { nil })
+                                           speaksReplies: { false }, language: { nil },
+                                           activity: InMemoryVoiceActivity(), bargeIn: { true })
         chat.onReplyFinished = { [unowned conversation] in conversation?.replyArrived($0) }
         conversation.start()
         mic.onUpdate?("hello", true)
@@ -146,7 +229,8 @@ final class PushToTalkTests: XCTestCase {
         let mic = Mic()
         let chat = ChatSession(assistant: Brain(), flushInterval: .zero)
         let conversation = ConversationSession(dictation: DictationSession(recognizer: mic, silenceTimeout: 10, noSpeechTimeout: 10),
-                                               chat: chat, speaker: Speaker(), speaksReplies: { false }, language: { nil })
+                                               chat: chat, speaker: Speaker(), speaksReplies: { false }, language: { nil },
+                                           activity: InMemoryVoiceActivity(), bargeIn: { true })
         chat.onReplyFinished = { conversation.replyArrived($0) }
         var activated = 0
         let ptt = PushToTalk(conversation: conversation, holdDelay: .milliseconds(10)) { activated += 1 }
@@ -167,7 +251,8 @@ final class PushToTalkTests: XCTestCase {
         let mic = Mic()
         let chat = ChatSession(assistant: Brain(), flushInterval: .zero)
         let conversation = ConversationSession(dictation: DictationSession(recognizer: mic), chat: chat, speaker: Speaker(),
-                                               speaksReplies: { false }, language: { nil })
+                                               speaksReplies: { false }, language: { nil },
+                                           activity: InMemoryVoiceActivity(), bargeIn: { true })
         var activated = 0
         let ptt = PushToTalk(conversation: conversation, holdDelay: .milliseconds(60)) { activated += 1 }
         ptt.keyChanged(isDown: true)
@@ -184,7 +269,8 @@ final class ConversationResilienceTests: XCTestCase {
         let mic = Mic()
         let chat = ChatSession(assistant: Brain(), flushInterval: .zero)
         let conversation = ConversationSession(dictation: DictationSession(recognizer: mic, silenceTimeout: 10, noSpeechTimeout: 10),
-                                               chat: chat, speaker: Speaker(), speaksReplies: { false }, language: { nil })
+                                               chat: chat, speaker: Speaker(), speaksReplies: { false }, language: { nil },
+                                           activity: InMemoryVoiceActivity(), bargeIn: { true })
         conversation.start()
         mic.onFailure?(.failed("Retry"))
         try? await Task.sleep(for: .milliseconds(900))
@@ -196,7 +282,8 @@ final class ConversationResilienceTests: XCTestCase {
         let mic = Mic()
         let chat = ChatSession(assistant: Brain(), flushInterval: .zero)
         let conversation = ConversationSession(dictation: DictationSession(recognizer: mic, silenceTimeout: 10, noSpeechTimeout: 10),
-                                               chat: chat, speaker: Speaker(), speaksReplies: { false }, language: { nil })
+                                               chat: chat, speaker: Speaker(), speaksReplies: { false }, language: { nil },
+                                           activity: InMemoryVoiceActivity(), bargeIn: { true })
         conversation.start()
         for _ in 0..<3 {
             mic.onFailure?(.failed("Retry"))

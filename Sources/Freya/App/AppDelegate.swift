@@ -27,6 +27,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let history: any ChatHistoryStore
         let search: any ChatSearchStore
         let checklist: any ChecklistStore
+        let activity: any CardActivityStore
         let automation: any AutomationStore
         let project: any ProjectStore
     }
@@ -59,7 +60,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         // Board and chat history are always stored locally. The work store flag and the Turso settings
         // only decide whether that same database is an embedded replica (read when it is created).
         let db = stores(settings: settings, debug: debug)
-        let board = BoardSession(store: db.board, checklist: db.checklist)
+        let board = BoardSession(store: db.board, checklist: db.checklist, activity: db.activity, rewriter: CardRewriter(completion: client))
         tools.register(BoardToolbox(board: board))
         externalAccess.groups = tools.groups
         let history = ChatHistorySession(store: db.history, chat: chat)
@@ -68,7 +69,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let stack = AutomationComposition.make(settings: settings, debug: debug, db: db, board: board, chat: chat, slack: slack,
                                                client: client, tools: tools, currentChat: { [weak history] in history?.currentID })
         externalAccess.groups = tools.groups
-        let conversation = makeConversation(settings: settings, chat: chat)
+        let (speaker, voiceModel) = makeVoice(settings: settings, debug: debug)
+        let conversation = makeConversation(settings: settings, chat: chat, speaker: speaker, debug: debug)
 
         // Adapters.
         let window = NotchWindowController(state: state,
@@ -79,7 +81,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                                          panel: window,
                                          monitors: NSEventDismissalMonitor(),
                                          scheduler: TaskScheduler())
-        let settingsWindow = makeSettingsWindow(settings: settings, client: client, debug: debug, stack: stack)
+        let settingsWindow = makeSettingsWindow(settings: settings, client: client, debug: debug, stack: stack,
+                                              speaker: speaker, voiceModel: voiceModel)
 
         let mainWindow = makeMainWindow(settings: settings, board: board, history: history, stack: stack, slackShare: slackShare,
                                         initialSection: debug.section ?? .tasks,
@@ -169,7 +172,33 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         return false
     }
 
-    private func makeConversation(settings: AppSettings, chat: ChatSession) -> ConversationSession {
+    /// Who speaks replies, and the state of the local voice model. Debug runs never download Kokoro: the
+    /// Kokoro slot is the Apple voice and the model reports an in-memory state.
+    private func makeVoice(settings: AppSettings, debug: DebugOptions) -> (SpeechSynthesizing, VoiceModelStatus) {
+        let tuning: () -> VoiceTuning = { [weak settings] in settings?.preferences.features.voiceTuning ?? VoiceTuning() }
+        let apple = AppleSpeechSynthesizer(tuning: tuning)
+        let kokoro: SpeechSynthesizing
+        let model: VoiceModelStatus
+        if debug.isActive {
+            kokoro = apple
+            model = InMemoryVoiceModel()
+        } else {
+            let real = KokoroSynthesizer(fallback: AppleSpeechSynthesizer(tuning: tuning),
+                                         voice: { [weak settings] in settings?.preferences.features.kokoroVoice ?? "" },
+                                         tuning: tuning)
+            kokoro = real
+            model = real
+        }
+        let router = RoutingSynthesizer(
+            apple: apple,
+            openAI: OpenAISynthesizer(settings: settings),
+            kokoro: kokoro,
+            engine: { [weak settings] in settings?.preferences.features.speechVoice ?? .kokoro })
+        return (router, model)
+    }
+
+    private func makeConversation(settings: AppSettings, chat: ChatSession, speaker: SpeechSynthesizing,
+                                  debug: DebugOptions) -> ConversationSession {
         ConversationSession(
             dictation: DictationSession(recognizer: RoutingRecognizer(
                 apple: AppleSpeechRecognizer(),
@@ -178,12 +207,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 openAIAvailable: { [weak settings] in settings?.hasToken == true || settings?.preferences.ai.provider == .compatible }),
                 pause: { [weak settings] in settings?.preferences.features.dictationPause ?? FeatureFlags.defaultDictationPause }),
             chat: chat,
-            speaker: RoutingSynthesizer(
-                apple: AppleSpeechSynthesizer(),
-                openAI: OpenAISynthesizer(settings: settings),
-                engine: { [weak settings] in settings?.preferences.features.voiceEngine ?? .openAI }),
+            speaker: speaker,
             speaksReplies: { [weak settings] in settings?.preferences.features.speakReplies ?? false },
-            language: { [weak settings] in settings?.preferences.features.dictationLanguage.nilIfEmpty })
+            language: { [weak settings] in settings?.preferences.features.dictationLanguage.nilIfEmpty },
+            activity: debug.isActive ? InMemoryVoiceActivity() : MicVoiceActivityDetector(),
+            bargeIn: { [weak settings] in settings?.preferences.features.voiceBargeIn ?? false })
     }
 
     /// Starts, restarts or stops the external MCP server so it matches the settings. Never runs in debug
@@ -233,7 +261,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     private func makeSettingsWindow(settings: AppSettings, client: OpenAICompatibleClient, debug: DebugOptions,
-                                    stack: AutomationStack) -> SettingsWindowController {
+                                    stack: AutomationStack, speaker: SpeechSynthesizing,
+                                    voiceModel: VoiceModelStatus) -> SettingsWindowController {
         SettingsWindowController { onPaneChange in
             AnyView(SettingsView(settings: settings,
                                  catalog: client,
@@ -250,7 +279,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                                          guard await notifications.requestAuthorization() else { return }
                                          await notifications.post(title: "Freya", body: "This is a test reminder.", identifier: "freya.test")
                                      }
-                                 }))
+                                 },
+                                 voiceModel: voiceModel,
+                                 testVoice: { text, language in speaker.speak(text, language: language, onFinished: {}) }))
         }
     }
 
@@ -322,11 +353,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         if debug.isActive {
             let memory = InMemoryChatHistoryStore()
             built = Stores(work: InMemoryWorkStore(), board: InMemoryBoardStore(), history: memory, search: memory,
-                           checklist: InMemoryChecklistStore(), automation: InMemoryAutomationStore(), project: InMemoryProjectStore())
+                           checklist: InMemoryChecklistStore(), activity: InMemoryCardActivityStore(),
+                           automation: InMemoryAutomationStore(), project: InMemoryProjectStore())
         } else {
             let remote = url.flatMap { url in token.flatMap { $0.isEmpty ? nil : (url: url, authToken: $0) } }
             let libsql = LibsqlWorkStore(remote: remote)
-            built = Stores(work: libsql, board: libsql, history: libsql, search: libsql, checklist: libsql, automation: libsql, project: libsql)
+            built = Stores(work: libsql, board: libsql, history: libsql, search: libsql, checklist: libsql, activity: libsql,
+                           automation: libsql, project: libsql)
         }
         stores = built
         storesConfig = config

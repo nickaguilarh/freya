@@ -23,8 +23,14 @@ struct BoardCardView: View {
     /// The next checklist item to do; ticking it right on the card marks it done.
     var nextItem: ChecklistItem?
     var onToggleItem: (UUID) -> Void = { _ in }
+    /// The whole checklist, shown when the card is expanded.
+    var items: [ChecklistItem] = []
+    /// The card's newest events, read when the card is expanded.
+    var loadHistory: (UUID) async -> [CardActivity] = { _ in [] }
 
     @State private var isHovering = false
+    @State private var isExpanded = false
+    @State private var history: [CardActivity] = []
 
     private static let shape = RoundedRectangle(cornerRadius: 12)
 
@@ -42,7 +48,7 @@ struct BoardCardView: View {
 
             if showsProgress { progressRow }
 
-            if let nextItem, !isDone { nextItemRow(nextItem) }
+            if let nextItem, !isDone, !isExpanded { nextItemRow(nextItem) }
 
             if hasMeta { meta }
 
@@ -51,6 +57,8 @@ struct BoardCardView: View {
                     ForEach(card.labels, id: \.self) { BoardChip(text: $0) }
                 }
             }
+
+            if isExpanded { expandedDetails }
         }
         .padding(.vertical, 11).padding(.horizontal, 12)
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -61,6 +69,8 @@ struct BoardCardView: View {
         .contentShape(Self.shape)
         .onHover { isHovering = $0 }
         .animation(.easeOut(duration: 0.12), value: isHovering)
+        .animation(.easeOut(duration: 0.18), value: isExpanded)
+        .task(id: isExpanded) { if isExpanded { history = await loadHistory(card.id) } }
         .onTapGesture(perform: actions.edit)
         .contextMenu { BoardCardMenu(card: card, columns: columns, actions: actions) }
         .accessibilityElement(children: .combine)
@@ -153,6 +163,17 @@ struct BoardCardView: View {
 
     private var quickActions: some View {
         HStack(spacing: 0) {
+            Button { isExpanded.toggle() } label: {
+                Image(systemName: "chevron.down")
+                    .font(.system(size: 10, weight: .semibold))
+                    .foregroundStyle(.secondary)
+                    .rotationEffect(.degrees(isExpanded ? 180 : 0))
+                    .frame(width: 20, height: 20).contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .help(isExpanded ? "Collapse" : "Expand")
+            .accessibilityLabel(isExpanded ? "Collapse card" : "Expand card")
+
             Menu {
                 priorityPicker
             } label: {
@@ -177,6 +198,71 @@ struct BoardCardView: View {
         .padding(2)
         .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 6))
         .padding(4)
+    }
+
+    /// Full notes, the whole checklist and the latest changes. Taps inside it never open the editor.
+    private var expandedDetails: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Divider()
+            if !card.notes.isEmpty {
+                detailSection("Notes") {
+                    Text(card.notes).font(.caption).foregroundStyle(.primary.opacity(0.85))
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .textSelection(.enabled)
+                }
+            }
+            if !items.isEmpty {
+                detailSection("Checklist · \(items.filter(\.isDone).count)/\(items.count)") {
+                    VStack(alignment: .leading, spacing: 3) { ForEach(items) { checklistRow($0) } }
+                }
+            }
+            if !history.isEmpty {
+                detailSection("Activity") {
+                    VStack(alignment: .leading, spacing: 3) { ForEach(history.prefix(5)) { activityRow($0) } }
+                }
+            }
+            HStack {
+                Text("Created \(card.createdAt.formatted(date: .abbreviated, time: .omitted))")
+                Spacer(minLength: 0)
+                Button("Edit…", action: actions.edit).buttonStyle(.link)
+            }
+            .font(.caption2).foregroundStyle(.secondary)
+        }
+        .padding(.top, 2)
+    }
+
+    private func detailSection<Content: View>(_ title: String, @ViewBuilder _ content: () -> Content) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text(title.uppercased()).font(.caption2.weight(.semibold)).foregroundStyle(.secondary)
+            content()
+        }
+    }
+
+    private func checklistRow(_ item: ChecklistItem) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: 7) {
+            Button { onToggleItem(item.id) } label: {
+                Image(systemName: item.isDone ? "checkmark.circle.fill" : "circle")
+                    .font(.system(size: 13))
+                    .foregroundStyle(item.isDone ? Color.green : Color.secondary)
+                    .frame(width: 18, height: 18).contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(item.isDone ? "Mark \(item.text) as not done" : "Mark \(item.text) as done")
+            Text(item.text).font(.caption)
+                .strikethrough(item.isDone, color: .secondary)
+                .foregroundStyle(item.isDone ? .secondary : .primary)
+                .frame(maxWidth: .infinity, alignment: .leading)
+        }
+    }
+
+    private func activityRow(_ event: CardActivity) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: 6) {
+            Text(event.summary).lineLimit(1)
+            Spacer(minLength: 4)
+            Text(event.at.formatted(.relative(presentation: .named)))
+        }
+        .font(.caption2).foregroundStyle(.secondary)
+        .help(event.at.formatted(date: .abbreviated, time: .standard))
     }
 
     private var priorityPicker: some View {

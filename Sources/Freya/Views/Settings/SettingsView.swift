@@ -61,18 +61,25 @@ struct SettingsView: View {
     let onPaneChange: (SettingsPane) -> Void
     /// Sends a sample reminder notification.
     let sendTestReminder: () -> Void
+    /// State of the local voice model, and a way to speak a sample phrase.
+    let voiceModel: VoiceModelStatus
+    let testVoice: (String, String?) -> Void
 
     @State private var selection: SettingsPane
 
     init(settings: AppSettings, catalog: ModelCatalogPort, initialPane: SettingsPane = .ai,
          checkStorage: @escaping () async throws -> Void = {},
          onPaneChange: @escaping (SettingsPane) -> Void = { _ in },
-         sendTestReminder: @escaping () -> Void = {}) {
+         sendTestReminder: @escaping () -> Void = {},
+         voiceModel: VoiceModelStatus,
+         testVoice: @escaping (String, String?) -> Void) {
         self.settings = settings
         self.catalog = catalog
         self.checkStorage = checkStorage
         self.onPaneChange = onPaneChange
         self.sendTestReminder = sendTestReminder
+        self.voiceModel = voiceModel
+        self.testVoice = testVoice
         _selection = State(initialValue: initialPane)
     }
 
@@ -102,7 +109,7 @@ struct SettingsView: View {
         case .ai: AISettingsTab(settings: settings, catalog: catalog)
         case .personalization: PersonalizationTab(settings: settings)
         case .teleprompter: TeleprompterTab(settings: settings)
-        case .voice: VoiceTab(settings: settings)
+        case .voice: VoiceTab(settings: settings, voiceModel: voiceModel, testVoice: testVoice)
         case .reminders: RemindersTab(settings: settings, sendTest: sendTestReminder)
         case .storage: StorageSettingsView(settings: settings, checkConnection: checkStorage)
         case .features: FeaturesTab(settings: settings)
